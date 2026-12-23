@@ -1,0 +1,239 @@
+// Prove nel browser. Uso: node app/test/e2e.mjs [webkit|chromium] [cartella per le immagini]
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { avviaServer } from './server.mjs';
+import { TCX, GPX, CSV } from './campioni.mjs';
+const carica = createRequire(process.env.NODE_PATH ? process.env.NODE_PATH + '/' : '/opt/node22/lib/node_modules/');
+const motore = process.argv[2] || 'webkit', cart = process.argv[3] || mkdtempSync(join(tmpdir(), 'gym-')); mkdirSync(cart, { recursive: true });
+const pw = carica('playwright'), browser = await pw[motore].launch();
+const prove = [], prova = (nome, f) => prove.push([nome, f]);
+const OFF = 'https://world.openfoodfacts.org/**';
+
+async function ambiente(vp = { width: 390, height: 844 }, opz = {}) {
+  const srv = await avviaServer(), ctx = await browser.newContext({ viewport: vp, locale: 'it-IT', timezoneId: 'Europe/Rome', hasTouch: true, isMobile: true, acceptDownloads: true, ...opz }), errori = [];
+  ctx.setDefaultTimeout(8000);
+  await ctx.addInitScript(() => { navigator.canShare = () => false; });
+  await ctx.route(OFF, (r) => r.abort());
+  const apri = async (h = '') => { const p = await ctx.newPage(); p.on('console', (m) => { if (m.type() === 'error' && !/openfoodfacts|ERR_FAILED|Failed to load resource/.test(m.text())) errori.push(m.text()); }); p.on('pageerror', (e) => errori.push(String(e))); await p.goto(srv.url + h); await p.waitForSelector('#testata h1'); return p; };
+  return { srv, ctx, errori, apri, fine: async () => { await ctx.close(); srv.chiudi(); assert.deepEqual(errori, [], 'errori in console'); } };
+}
+/** Persona inventata, solo per le prove. */
+async function primoAvvio(p) {
+  await p.getByRole('button', { name: 'Uomo' }).click(); await p.fill('[name=eta]', '35'); await p.fill('[name=altezza]', '175,5'); await p.fill('[name=peso]', '75,5');
+  await p.fill('[name=girovita]', '88,5'); await p.selectOption('[name=attivita]', '1.35'); await p.getByRole('button', { name: /Inizia a usare/ }).click(); await p.waitForSelector('text=Prossima seduta');
+}
+const leggiDb = (p) => p.evaluate(async () => { const { apri } = await import('./app/js/db.js'); const d = await apri(), t = await d.tutto(); d.db.close(); return t; });
+const kv = (d, k) => d.kv.find((x) => x.k === k)?.v;
+const vai = async (p, h) => { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(60); };
+async function svolgi(p, kg, rip, riserva = '2', da = 0) {
+  const n = await p.evaluate(async () => (await import('./app/js/stato.js')).S.kv.bozza.esercizi.length);
+  for (let i = da; i < n; i++) {
+    const v = await p.evaluate(async (j) => (await import('./app/js/stato.js')).S.kv.bozza.esercizi[j], i), r = p.locator(`#es-${v.uid}`);
+    if ((await r.locator('.es-capo button').first().getAttribute('aria-expanded')) !== 'true') await r.locator('.es-capo button').first().click();
+    if (v.carico && kg) await r.locator('[data-k=kg]').first().fill(kg);
+    if (v.carico && kg) await r.locator('[data-k=kg]').first().blur();
+    for (let s = 0; s < v.serie.length; s++) { if (rip) await r.locator('[data-k=rip]').nth(s).fill(String(rip === 'max' ? v.max : rip)); if (v.secondi) await r.locator('[data-k=sec]').nth(s).fill('40'); await r.locator('.spunta').nth(s).click(); }
+    await r.locator(`[data-az=riserva][data-v="${riserva}"]`).click();
+  }
+}
+const termina = async (p) => { await p.getByRole('button', { name: 'Termina allenamento' }).click(); await p.waitForSelector('text=Seduta salvata'); };
+
+prova('seduta chiusa a metà, ripresa, conclusa e carichi precedenti la volta dopo', async () => {
+  const a = await ambiente(); let p = await a.apri(); await primoAvvio(p);
+  await p.getByRole('button', { name: 'Inizia', exact: true }).click(); await p.waitForSelector('text=Termina allenamento');
+  const e1 = p.locator('section.es').first();
+  assert.equal(await e1.locator('[data-k=kg]').first().inputValue(), '', 'prima volta senza kg');
+  await e1.locator('.spunta').first().click(); assert.equal(await e1.locator('.spunta').first().getAttribute('aria-checked'), 'false', 'senza kg non si spunta');
+  await e1.locator('[data-k=kg]').first().fill('22,5'); await e1.locator('[data-k=rip]').first().fill('12'); await e1.locator('.spunta').first().click();
+  assert.equal(await e1.locator('[data-k=kg]').nth(3).inputValue(), '22,5', 'carico riportato sulle serie vuote');
+  await e1.locator('[data-k=rip]').nth(1).fill('11');
+  await p.close({ runBeforeUnload: false }); p = await a.apri();
+  assert.equal(await p.locator('h1').textContent(), 'Seduta A'); const e2 = p.locator('section.es').first();
+  assert.equal(await e2.locator('.spunta').first().getAttribute('aria-checked'), 'true'); assert.equal(await e2.locator('[data-k=kg]').first().inputValue(), '22,5'); assert.equal(await e2.locator('[data-k=rip]').nth(1).inputValue(), '11');
+  // annulla
+  await e2.locator('.spunta').nth(1).click(); await p.locator('[data-az=annullaPasso]').click(); assert.equal(await e2.locator('.spunta').nth(1).getAttribute('aria-checked'), 'false');
+  await e2.locator('.spunta').first().click();
+  await svolgi(p, '22,5', 'max');
+  await p.getByRole('button', { name: 'Registra cardio' }).click(); await p.fill('[name=sforzo]', '8'); await p.getByRole('button', { name: 'Salva cardio' }).click(); await p.waitForSelector('text=sforzo 8 su 10');
+  await termina(p); assert.match(await p.locator('#foglio').innerText(), /21\s*serie/); assert.match(await p.locator('#foglio').innerText(), /prova 25 kg \(ora 22,5\), ripartendo da 8/);
+  await p.locator('#foglio [data-az=sugSi]').first().click(); await p.locator('#foglio [data-az=sugNo]').first().click();
+  let d = await leggiDb(p); assert.equal(d.sedute.length, 1); assert.equal(kv(d, 'bozza'), null); assert.equal(d.cardio.length, 1); assert.equal(d.cardio[0].durata, 900);
+  await p.locator('#foglio [data-az=chiudi]').first().click(); await vai(p, 'oggi'); assert.match(await p.locator('#vista').innerText(), /Schiena, bicipiti, avambracci/);
+  await p.getByRole('button', { name: "Scegli un'altra seduta" }).click(); await p.locator('#foglio [data-tipo=A]').click(); await p.getByRole('button', { name: 'Inizia', exact: true }).click();
+  const v = await p.locator('section.es').first().innerText(); assert.match(v, /Volta scorsa .*22,5 kg × 12, 12, 12, 12 · riserva 2/);
+  assert.equal(await p.locator('section.es').first().locator('[data-k=kg]').first().inputValue(), '25', 'suggerimento accettato'); assert.equal(await p.locator('section.es').first().locator('[data-k=rip]').first().getAttribute('placeholder'), '8');
+  await p.locator('section.es').nth(1).locator('.es-capo button').first().click(); assert.equal(await p.locator('section.es').nth(1).locator('[data-k=kg]').first().inputValue(), '22,5', 'suggerimento ignorato');
+  // aggiungi, togli, salta, sostituisci: nessuna modifica alla scheda
+  const e3 = p.locator('section.es').first(); await e3.locator('[data-az=piuSerie]').click(); assert.equal(await e3.locator('.spunta').count(), 5); await e3.locator('[data-az=menoSerie]').click();
+  await e3.locator('[data-az=menuEs]').click(); await p.locator('#foglio [data-az=sostituisci]').click(); assert.doesNotMatch(await p.locator('#foglio').innerText(), /stacc/i); await p.locator('#foglio [data-id=chest-press]').click(); assert.match(await e3.innerText(), /Chest press/);
+  await p.locator('section.es').nth(1).locator('[data-az=menuEs]').click(); await p.locator('#foglio [data-az=saltaEs]').click(); assert.match(await p.locator('section.es').nth(1).innerText(), /Saltato oggi/);
+  await p.locator('section.es').nth(2).locator('[data-az=menuEs]').click(); await p.locator('#foglio [data-az=dolore]').click(); assert.match(await p.locator('section.es').nth(2).innerText(), /senti un professionista/);
+  d = await leggiDb(p); assert.equal(kv(d, 'scheda'), undefined, 'scheda mai riscritta');
+  await a.fine();
+});
+
+prova('superserie con carichi separati ed editor che non altera lo storico', async () => {
+  const a = await ambiente(), p = await a.apri(); await primoAvvio(p);
+  await p.evaluate(async () => (await import('./app/js/viste/allenamento.js')).iniziaSeduta('B')); await svolgi(p, '20', 10); await termina(p);
+  let d = await leggiDb(p); const s = d.sedute[0]; assert.equal(s.esercizi.length, 9); assert.equal(s.esercizi.reduce((t, v) => t + v.serie.length, 0), 27); assert.ok(s.esercizi.at(-1).serie.length === 3 && s.esercizi.at(-2).serie.length === 3);
+  await p.locator('#foglio [data-az=chiudi]').first().click(); await vai(p, 'scheda'); await p.locator('[data-az=schedaTab][data-v=B]').click(); await p.locator('[data-az=editEs][data-id=lat-inversa]').click();
+  await p.fill('[name=nome]', 'Lat <b>nuova</b>'); await p.fill('[name=scatto]', '1,25'); await p.locator('#foglio .primario').click(); assert.match(await p.locator('#vista').innerText(), /Lat <b>nuova<\/b>/);
+  await p.locator('[data-az=sposta][data-v="1"]').first().click(); await p.locator('[data-az=editEs][data-id=pulley-basso]').click(); await p.locator('[data-az=eliminaEs]').click(); await p.locator('.messaggio button').click();
+  d = await leggiDb(p); const b = kv(d, 'scheda')[1].esercizi; assert.equal(b[0].id, 'pulley-basso'); assert.equal(b[1].scatto, 1.25); assert.equal(b.length, 9); assert.deepEqual(d.sedute[0], s, 'storico invariato');
+  await vai(p, 'storico/' + s.id); const sc = p.waitForEvent('download'); await p.locator('[data-az=pdfSeduta]').click(); const f = await sc; assert.match(f.suggestedFilename(), /^seduta-B-.*\.pdf$/); await f.saveAs(join(cart, 'seduta.pdf')); assert.equal(readFileSync(join(cart, 'seduta.pdf')).subarray(0, 5).toString(), '%PDF-');
+  await vai(p, 'scheda'); const sc2 = p.waitForEvent('download'); await p.locator('[data-az=pdfScheda]').click(); await (await sc2).saveAs(join(cart, 'scheda.pdf'));
+  // correzione dallo storico
+  await vai(p, 'storico/' + s.id); await p.locator('section.es .es-capo button').first().click(); await p.locator('[data-k=rip]').first().fill('9'); await p.locator('[data-az=dataSeduta]').click(); await p.fill('[name=durata]', '61'); await p.locator('#foglio .primario').click();
+  d = await leggiDb(p); assert.equal(d.sedute[0].esercizi[0].serie[0].rip, 9); assert.equal(d.sedute[0].fine - d.sedute[0].inizio, 61 * 60e3);
+  await a.fine();
+});
+
+prova('backup: esporta, cancella, importa; un file errato non modifica nulla', async () => {
+  const a = await ambiente(), p = await a.apri(); await primoAvvio(p); await riempi(p); await p.reload(); await p.waitForSelector('h1'); await vai(p, 'impostazioni');
+  const sc = p.waitForEvent('download'); await p.locator('[data-az=esporta]').click(); const file = join(cart, 'backup.json'); await (await sc).saveAs(file); await p.waitForSelector('text=Ultimo backup');
+  const prima = await leggiDb(p); assert.ok(prima.sedute.length > 5 && prima.diario.length > 5);
+  const scegli = async (percorso) => { const fc = p.waitForEvent('filechooser'); await p.locator('[data-az=importa]').click(); await (await fc).setFiles(percorso); await p.waitForSelector('#foglio[open]'); };
+  for (const [n, t] of [['rotto.json', '{"app":"gym-tracker"'], ['altro.json', '{"a":1}'], ['tronco.json', readFileSync(file, 'utf8').slice(0, -200)], ['dato.json', readFileSync(file, 'utf8').replace(/"inizio":\d+/, '"inizio":"ieri"')]]) { const f = join(cart, n); writeFileSync(f, t); await scegli(f); assert.match(await p.locator('#foglio').innerText(), /non sono stati modificati/); await p.locator('#foglio .primario').click(); assert.deepEqual(await leggiDb(p), prima, n); }
+  // cancella tutto, come dopo aver rimosso l'app
+  await p.evaluate(async () => { const { apri, ARCHIVI } = await import('./app/js/db.js'); const d = await apri(); await d.sostituisciTutto(Object.fromEntries(Object.keys(ARCHIVI).map((n) => [n, []]))); d.db.close(); });
+  assert.equal((await leggiDb(p)).sedute.length, 0); await p.goto(a.srv.url); await p.reload(); await p.waitForSelector('text=Benvenuto');
+  await scegli(file); assert.match(await p.locator('#foglio').innerText(), new RegExp(`Sedute\\s+${prima.sedute.length}`)); await p.locator('[data-az=importaOra]').click(); await p.locator('#conferma button[value=no]').click(); assert.equal((await leggiDb(p)).sedute.length, 0, 'annullare non importa');
+  await p.locator('[data-az=importaOra]').click(); await p.locator('#conferma button[value=si]').click(); await p.waitForSelector('text=Backup importato');
+  assert.deepEqual(await leggiDb(p), prima); await p.reload(); await p.waitForSelector('h1'); assert.deepEqual(await leggiDb(p), prima);
+  await a.fine();
+});
+
+prova('importazione TCX, CSV, GPX e doppione', async () => {
+  const a = await ambiente(), p = await a.apri(); await primoAvvio(p); await vai(p, 'cardio');
+  for (const [n, t] of [['p.tcx', TCX], ['a.gpx', GPX], ['p.csv', CSV], ['x.tcx', '<TrainingCenterDatabase><rotto'], ['y.txt', 'ciao']]) writeFileSync(join(cart, n), t);
+  const importa = async (...n) => { const fc = p.waitForEvent('filechooser'); await p.locator('[data-az=cardioImporta]').click(); await (await fc).setFiles(n.map((x) => join(cart, x))); await p.waitForSelector('#foglio[open]'); return p.locator('#foglio').innerText(); };
+  let t = await importa('a.gpx'); assert.match(t, /adidas Running/); assert.match(t, /28 min/); assert.match(t, /144 e 158 bpm/); assert.equal((await leggiDb(p)).cardio.length, 0, 'anteprima senza salvare'); await p.locator('[data-az=importaCardio]').click();
+  let c = (await leggiDb(p)).cardio; assert.equal(c.length, 1); assert.ok(Math.abs(c[0].distanza - 4982) < 10, c[0].distanza); assert.equal(c[0].inizio, Date.UTC(2026, 4, 10, 6, 2));
+  t = await importa('p.tcx'); assert.match(t, /Possibile doppione/); assert.equal(await p.locator('[data-az=scelta1][data-v=sostituisci]').getAttribute('aria-pressed'), 'true', 'Polar preferito'); await p.locator('[data-az=importaCardio]').click();
+  c = (await leggiDb(p)).cardio; assert.equal(c.length, 1); assert.deepEqual([c[0].fonte, c[0].durata, c[0].distanza, c[0].fcMedia, c[0].fcMax, c[0].kcal], ['polar', 1800, 5101, 145, 168, 300]);
+  await importa('a.gpx'); assert.equal(await p.locator('[data-az=scelta1][data-v=salta]').getAttribute('aria-pressed'), 'true', 'adidas non sostituisce Polar'); await p.locator('[data-az=importaCardio]').click(); assert.equal((await leggiDb(p)).cardio.length, 1);
+  await importa('p.csv'); await p.locator('[data-az=importaCardio]').click(); c = (await leggiDb(p)).cardio.find((x) => x.durata === 1530); assert.deepEqual([c.giorno, c.distanza, c.fcMedia, c.fcMax, c.kcal, c.tipo], ['2026-05-12', 4125, 145, 171, 280, 'corsa']); assert.equal(new Date(c.inizio).toISOString(), '2026-05-12T16:30:00.000Z'); assert.ok(!JSON.stringify(c).includes('111'), 'peso e altezza ignorati');
+  t = await importa('x.tcx', 'y.txt'); assert.match(t, /danneggiato/); assert.match(t, /Formato non riconosciuto/); await p.locator('#foglio .primario').click(); assert.equal((await leggiDb(p)).cardio.length, 2);
+  await a.fine();
+});
+
+prova('senza rete: si apre e registra una seduta; widget e vecchio tracker non intercettati', async () => {
+  const a = await ambiente(); let p = await a.apri(); await primoAvvio(p); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => navigator.serviceWorker.controller || caches.keys().then((k) => k.length));
+  await p.reload(); await p.waitForSelector('text=Prossima seduta'); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const chiavi = await p.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname)))).flat()); assert.ok(chiavi.length > 30 && chiavi.every((k) => !/widget|v6/.test(k)));
+  a.srv.stato.richieste.length = 0; await p.evaluate(() => Promise.all(['gym-tracker-v6.html', 'widget/', 'app/js/app.js'].map((u) => fetch(u)))); const r = a.srv.stato.richieste; assert.ok(r.some((x) => x.endsWith('v6.html')) && r.some((x) => x.endsWith('widget/')) && !r.some((x) => x.endsWith('app.js')), String(r));
+  await p.close(); a.srv.chiudi();
+  // Il server è spento. WebKit di Playwright non apre pagine in modalità offline, quindi lì si attiva subito dopo l'apertura.
+  if (motore !== 'webkit') await a.ctx.setOffline(true);
+  p = await a.apri(); await a.ctx.setOffline(true); await p.waitForSelector('text=Prossima seduta'); await p.getByRole('button', { name: 'Inizia', exact: true }).click(); await svolgi(p, '30', 10); await termina(p); assert.equal((await leggiDb(p)).sedute.length, 1);
+  await p.locator('#foglio [data-az=chiudi]').first().click(); await vai(p, 'cibo'); await p.locator('[data-az=aggiungi]').first().click(); await p.fill('[name=q]', 'biscotti xyz'); await p.locator('#risultati [data-az=cercaOnline]').click(); await p.waitForSelector('text=non è raggiungibile'); await p.waitForSelector('text=Inserisci a mano');
+  await a.fine();
+});
+
+prova('aggiornamento: avviso, mai durante un allenamento', async () => {
+  const a = await ambiente(), p = await a.apri(); await primoAvvio(p); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await p.getByRole('button', { name: 'Inizia', exact: true }).click(); await p.waitForSelector('text=Termina allenamento');
+  a.srv.stato.sostituzioni['sw.js'] = readFileSync(new URL('../../sw.js', import.meta.url), 'utf8').replace(/VERSIONE = '[^']+'/, "VERSIONE = 'prova'"); await p.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
+  await p.waitForSelector('text=Aggiornamento disponibile'); assert.match(await p.locator('#aggiornamento').innerText(), /al termine/); assert.equal(await p.locator('[data-az=installa]').count(), 0);
+  await p.locator('[data-az=menuSeduta]').click(); await p.locator('[data-az=scartaSeduta]').click(); await p.locator('#conferma button[value=si]').click(); const n = p.waitForEvent('load'); await p.locator('[data-az=installa]').click(); await n; await p.waitForSelector('h1');
+  assert.deepEqual(await p.evaluate(() => caches.keys()), ['gym-tracker-app-prova']); await a.fine();
+});
+
+prova('cibo: tre modi, condimenti, preferiti, pasti, copia, codice a barre e valori mancanti', async () => {
+  // In WebKit le richieste che passano dal service worker non si possono simulare: qui resta spento.
+  const a = await ambiente(undefined, { serviceWorkers: 'block' }), p = await a.apri(); await primoAvvio(p); await vai(p, 'cibo');
+  const cerca = async (t, id) => { await p.locator('[data-az=aggiungi][data-pasto=pranzo]').click(); await p.fill('[name=q]', t); await p.locator(`#risultati [data-az=scegliCibo][data-id="${id}"]`).click(); };
+  await p.locator('[data-az=aggiungi][data-pasto=pranzo]').click(); await p.fill('[name=q]', 'pasta'); const t = await p.locator('#risultati').innerText(); assert.match(t, /cotto/); assert.match(t, /crudo/); await p.fill('[name=q]', 'tonno'); assert.match(await p.locator('#risultati').innerText(), /Nessun alimento comune/); await p.locator('#foglio [data-az=chiudi]').first().click();
+  await cerca('pasta', 'pasta-crudo'); await p.locator('[data-az=salvaQta]').click(); assert.match(await p.locator('#errore').innerText(), /olio o condimenti/); await p.locator('[data-az=olio][data-v="10"]').click(); await p.locator('[data-az=salvaQta]').click();
+  await cerca('mela', 'mela'); await p.locator('[data-az=modoQta][data-v=unita]').click(); await p.locator('[data-campo=quante]').fill('1,5'); await p.locator('[data-az=salvaQta]').click();
+  await cerca('mela', 'mela'); await p.locator('[data-az=modoQta][data-v=grammi]').click(); await p.locator('[data-campo=grammi]').fill('123,5'); await p.locator('[data-az=salvaQta]').click();
+  await p.locator('[data-az=aggiungi][data-pasto=cena]').click(); await p.locator('[data-az=rapido]').click(); await p.fill('[name=kcal]', '350'); await p.fill('[name=p]', '20,5'); await p.locator('#foglio .primario').click();
+  let d = (await leggiDb(p)).diario; assert.equal(d.length, 5); const olio = d.find((v) => v.condimento); assert.equal(olio.grammi, 10); assert.ok(d.some((v) => v.grammi === 123.5 && v.pesato)); assert.ok(d.some((v) => v.modo === 'unita' && !v.pesato && v.quante === 1.5)); assert.match(await p.locator('#vista').innerText(), /stimato/); assert.match(await p.locator('#vista').innerText(), /pesato/);
+  await p.locator('[data-az=menuPasto][data-pasto=pranzo]').click(); await p.fill('[name=nome]', 'Solito <i>'); await p.locator('#foglio .primario').click(); await p.locator('[data-az=ciboGiorno][data-v="1"]').click(); await p.locator('[data-az=copiaIeri]').click(); assert.equal((await leggiDb(p)).diario.length, 10);
+  await p.locator('[data-az=aggiungi][data-pasto=colazione]').click(); await p.locator('[data-az=ciboTab][data-v=pasti]').click(); await p.locator('[data-az=usaPasto]').click(); assert.equal((await leggiDb(p)).diario.length, 14); await p.locator('.messaggio button').click(); assert.equal((await leggiDb(p)).diario.length, 10);
+  await p.locator('[data-az=aggiungi][data-pasto=colazione]').click(); await p.locator('[data-az=ciboTab][data-v=recenti]').click(); await p.locator('#risultati [data-az=preferito]').first().click(); assert.equal(kv(await leggiDb(p), 'preferiti').length, 1); await p.locator('#foglio [data-az=chiudi]').first().click();
+  // Open Food Facts simulato
+  const chiamate = []; await a.ctx.unroute(OFF); await a.ctx.route(OFF, (r) => { const u = r.request().url(); chiamate.push(u); const json = (b, s = 200) => r.fulfill({ status: s, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(b) });
+    if (u.includes('/product/8000000000001')) return json({ product: { code: '8000000000001', product_name: '<img src=x onerror=alert(1)>', brands: 'Prova', nutriments: { 'energy-kcal_100g': 250, proteins_100g: 8 } } }); if (u.includes('/product/')) return json({ status: 'failure' }, 404); return json({ products: [{ code: '8000000000002', product_name: 'Yogurt prova', nutriments: { 'energy-kcal_100g': 60, proteins_100g: 4, carbohydrates_100g: 5, fat_100g: 2 } }, { code: '8', product_name: 'Tonno in scatola', nutriments: {} }] }); });
+  const codice = async (c) => { await p.locator('[data-az=aggiungi][data-pasto=cena]').click(); await p.locator('[data-az=scansiona]').click(); await p.fill('[name=codice]', c); await p.getByRole('button', { name: 'Cerca il codice' }).click(); };
+  await codice('8000000000001'); await p.waitForSelector('text=non indica: carboidrati, grassi'); assert.equal(await p.locator('#foglio img').count(), 0); await p.locator('#foglio [data-az=chiudi]').first().click();
+  await codice('8000000000009'); await p.waitForSelector('text=Prodotto non trovato'); await p.locator('[data-az=nuovoCibo]').click(); await p.fill('[name=nome]', 'Fatto a mano'); await p.fill('[name=kcal]', '99,5'); await p.locator('#foglio .primario').click(); await p.locator('[data-az=salvaQta]').click(); d = await leggiDb(p); assert.ok(d.alimenti.some((x) => x.codice === '8000000000009' && x.kcal === 99.5));
+  const n = chiamate.length; await p.locator('[data-az=aggiungi][data-pasto=cena]').click(); await p.locator('[name=q]').pressSequentially('yogurt pro'); await p.waitForTimeout(300); assert.equal(chiamate.length, n, 'nessuna ricerca a ogni lettera'); await p.locator('#risultati [data-az=cercaOnline]').click(); await p.waitForSelector('text=Yogurt prova'); assert.equal(chiamate.length, n + 1); assert.doesNotMatch(await p.locator('#risultati').innerText(), /Tonno/);
+  await a.fine();
+});
+
+/** Settimane di dati inventati, scritte direttamente nel database. */
+async function riempi(p) {
+  await p.evaluate(async () => {
+    const [{ S, salva, salvaKv }, U, { ALIMENTI }, N] = await Promise.all(['stato', 'util', 'alimenti', 'nutrizione'].map((m) => import(`./app/js/${m}.js`))), g = U.giorno(), sed = [], car = [], dia = [], mis = [];
+    for (let i = 14; i >= 1; i--) { const gg = U.piuGiorni(g, -i * 2 - 1), s = S.kv.scheda[(14 - i) % 3], t = U.daGiorno(gg).getTime() + 6 * 36e5; sed.push({ id: 's' + i, tipo: s.id, nome: s.nome, giorno: gg, inizio: t, fine: t + 68 * 6e4, leggera: false, note: '', riscaldamento: true, cardio: null, esercizi: s.esercizi.map((e, j) => ({ uid: `u${i}-${j}`, id: e.id, nome: e.nome, gruppo: e.gruppo, carico: e.carico, min: e.min, max: e.max, previste: e.serie, scatto: e.scatto, notaTecnica: e.nota, perGamba: !!e.perGamba, secondi: e.secondi || null, superserie: e.superserie || null, alternativa: null, obiettivo: null, riserva: 2, nota: '', saltato: false, dolore: false, serie: Array.from({ length: e.serie }, () => ({ kg: e.carico ? 20 + (14 - i) * 1.25 : null, rip: i < 4 ? e.max : e.min + 1, sec: e.secondi ? 40 : null, fatta: true })) })) }); }
+    for (let i = 0; i < 8; i++) { const gg = U.piuGiorni(g, -i * 4), t = U.daGiorno(gg).getTime() - 4 * 36e5; car.push({ id: 'c' + i, tipo: i % 3 ? 'corsa' : 'tapis', inizio: t, giorno: gg, durata: 1800 + i * 40, distanza: i % 3 ? 4900 - i * 90 : null, fcMedia: 142 + i, fcMax: 170, kcal: 300, sforzo: 5, kmh: i % 3 ? null : 4, note: '', fonte: 'manuale' }); }
+    for (let i = 0; i < 40; i++) mis.push({ giorno: U.piuGiorni(g, -i), peso: U.arrotonda(75 + i * 0.03 + Math.sin(i * 2) * 0.4, 1), ...(i % 7 ? {} : { girovita: 88 + i / 14 }), ...(i % 28 ? {} : { braccio: 34 - i / 56, torace: 100 }) });
+    const cibi = ALIMENTI.length ? ALIMENTI : [{ id: 'x', nome: 'Alimento di prova', kcal: 200, p: 10, c: 20, g: 5, f: 2 }];
+    for (let i = 0; i < 16; i++) ['colazione', 'pranzo', 'cena'].forEach((pasto, j) => { const a = cibi[(i * 7 + j * 31) % cibi.length]; dia.push({ id: `d${i}-${j}`, giorno: U.piuGiorni(g, -i), pasto, creato: Date.now() - i * 864e5, nome: a.nome, grammi: 150, modo: 'porzione', pesato: false, taglia: 1, un: 0, quante: 1, quanto: 'porzione media', a, ...N.perGrammi(a, 150) }); });
+    await Promise.all([salva('sedute', ...sed), salva('cardio', ...car), salva('diario', ...dia), salva('misure', ...mis), salvaKv('completi', dia.map((v) => v.giorno)), salvaKv('obiettivi', { ...S.kv.obiettivi, dal: U.piuGiorni(g, -20) }), salvaKv('cicloInizio', U.piuGiorni(g, -57))]);
+  });
+}
+prova('fotocamera simulata: legge il codice a barre, si spegne, permesso negato', async () => {
+  const a = await ambiente(undefined, { serviceWorkers: 'block' }), CODICE = '8000000000002';
+  // Al posto della fotocamera un canvas con un EAN-13 disegnato secondo la norma, un po' inclinato e sfocato.
+  await a.ctx.addInitScript((codice) => {
+    const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'], nega = (s) => s.replace(/./g, (c) => 1 - c), P = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'][codice[0]];
+    const sx = [...codice.slice(1, 7)].map((c, i) => (P[i] === 'L' ? L[c] : [...nega(L[c])].reverse().join(''))).join(''), barre = `101${sx}01010${[...codice.slice(7)].map((c) => nega(L[c])).join('')}101`;
+    const getUserMedia = async () => {
+      if (window.negata) throw new DOMException('no', 'NotAllowedError');
+      const k = document.createElement('canvas'), x = k.getContext('2d'); k.width = 1280; k.height = 720;
+      const disegna = () => { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#665'; x.fillRect(0, 0, 1280, 720); x.translate(640, 360); x.rotate(0.12); x.fillStyle = '#eee'; x.fillRect(-340, -150, 680, 300); x.fillStyle = '#222'; [...barre].forEach((b, i) => { if (b === '1') x.fillRect(-285 + i * 6, -110, 6, 220); }); };
+      disegna(); setInterval(disegna, 60); window.flusso = k.captureStream(20); return window.flusso;
+    };
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia, enumerateDevices: async () => [] }, configurable: true });
+  }, CODICE);
+  let chiesto = ''; await a.ctx.unroute(OFF); await a.ctx.route(OFF, (r) => { chiesto = r.request().url(); return r.fulfill({ json: { product: { code: CODICE, product_name: 'Prodotto di prova', nutriments: { 'energy-kcal_100g': 100, proteins_100g: 5 } } }, headers: { 'access-control-allow-origin': '*' } }); });
+  const p = await a.apri(); await primoAvvio(p); await vai(p, 'cibo');
+  const scansiona = async () => { await p.locator('[data-az=aggiungi]').first().click(); await p.locator('[data-az=scansiona]').click(); };
+  await scansiona(); await p.waitForSelector('#foglio >> text=Prodotto di prova'); assert.match(chiesto, new RegExp(CODICE));
+  const spenta = () => p.evaluate(() => window.flusso.getTracks().every((t) => t.readyState === 'ended')); assert.equal(await spenta(), true, 'fotocamera spenta dopo la lettura');
+  await p.keyboard.press('Escape'); await p.evaluate(() => { window.negata = true; }); await scansiona(); await p.waitForSelector('text=Permesso alla fotocamera negato'); await a.fine();
+});
+
+for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) prova(`schermate ${vp.width} × ${vp.height}: niente scorrimento orizzontale, testo tagliato o comandi piccoli`, async () => {
+  const a = await ambiente(vp), p = await a.apri(), dim = `${vp.width}`; let n = 0; const problemi = [];
+  const foto = async (nome) => {
+    await p.waitForTimeout(280);
+    problemi.push(...(await p.evaluate((nome) => {
+      const r = [], d = document.documentElement, zona = document.querySelector('#foglio[open]') || document.body; if (d.scrollWidth > innerWidth) r.push(`${nome}: scorrimento orizzontale ${d.scrollWidth}`);
+      const f = document.querySelector('#foglio[open] .foglio-corpo'); if (f && f.scrollWidth > f.clientWidth) r.push(`${nome}: foglio troppo largo`);
+      for (const e of zona.querySelectorAll('button,h1,h2,h3,b,small,p,td,th,label,span,input,select')) {
+        const q = e.getBoundingClientRect(), chi = `${nome}: ${e.tagName} "${(e.textContent || e.name || '').trim().slice(0, 40)}"`; if (!q.width || !e.checkVisibility() || e.closest('.nascosto')) continue;
+        if (q.right > innerWidth + 1 || q.left < -1) r.push(`${chi} fuori dallo schermo`);
+        for (const nodo of e.childNodes) if (nodo.nodeType === 3 && e.clientHeight) for (const m of nodo.data.matchAll(/\p{L}{3,}/gu)) { const z = document.createRange(); z.setStart(nodo, m.index); z.setEnd(nodo, m.index + m[0].length); if (new Set([...z.getClientRects()].map((x) => Math.round(x.top))).size > 1) r.push(`${chi} parola spezzata: ${m[0]}`); }
+        if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline' && e.tagName !== 'INPUT') r.push(`${chi} tagliato ${e.scrollWidth}>${e.clientWidth}`);
+        if (e.tagName === 'BUTTON' && (q.height < 43.5 || q.width < 43.5)) r.push(`${chi} piccolo ${q.width.toFixed(0)}×${q.height.toFixed(0)}`);
+        if (e.classList.contains('spunta') && (q.height < 48 || q.width < 48)) r.push(`${chi} spunta piccola`);
+        if (/INPUT|SELECT|TEXTAREA/.test(e.tagName) && parseFloat(getComputedStyle(e).fontSize) < 16) r.push(`${chi} testo del campo sotto 16 px`);
+      } return r; }, nome)));
+    await p.screenshot({ path: join(cart, `${dim}-${String(++n).padStart(2, '0')}-${nome}.png`), fullPage: !(await p.locator('#foglio[open]').count()) });
+  };
+  const chiudi = () => p.locator('#foglio header [data-az=chiudi]').click();
+  await foto('avvio'); await p.locator('.primario').click(); await foto('avvio-errore'); await primoAvvio(p); await foto('oggi-vuoto');
+  for (const v of ['allenamento', 'storico', 'cardio', 'cibo', 'progressi']) { await vai(p, v); await foto(v + '-vuoto'); }
+  await riempi(p); await p.reload(); await p.waitForSelector('h1'); await vai(p, 'oggi'); await foto('oggi'); await vai(p, 'allenamento'); await foto('allenamento'); await p.locator('[data-az=anteprima]').nth(1).click(); await foto('anteprima'); await chiudi();
+  for (const v of ['storico', 'storico/s1', 'scheda', 'archivio', 'cardio', 'impostazioni', 'cibo']) { await vai(p, v); if (v === 'cardio') for (const s of await p.locator('summary').all()) await s.click(); await foto(v.replace('/', '-')); }
+  await p.locator('[data-az=aggiungi]').nth(2).click(); await foto('aggiungi'); await p.fill('[name=q]', 'pasta'); await foto('ricerca'); if (await p.locator('[data-id=pasta-crudo]').count()) { await p.locator('[data-az=scegliCibo]').first().click(); await foto('quantita'); await p.locator('[data-az=modoQta][data-v=unita]').click(); await foto('unita'); } await chiudi();
+  await p.locator('[data-az=aggiungi]').first().click(); await p.locator('[data-az=nuovoCibo]').click(); await foto('nuovo-cibo'); await chiudi();
+  await vai(p, 'progressi'); for (const s of ['corpo', 'cibo', 'forza', 'cardio']) { await p.locator(`[data-az=sezione][data-v=${s}]`).click(); if (await p.locator('.grafico svg rect').count()) await p.locator('.grafico svg').first().locator('rect').last().dispatchEvent('click'); await foto('progressi-' + s); }
+  await p.locator('[data-az=sezione][data-v=corpo]').click(); await p.locator('[data-az=misure]').click(); await foto('misure'); await chiudi(); await vai(p, 'scheda'); await p.locator('[data-az=editEs]').first().click(); await foto('modifica-esercizio'); await chiudi();
+  await vai(p, 'impostazioni'); await p.locator('[data-az=comeCalcolo]').click(); await foto('calcolo'); await chiudi(); await p.locator('[data-az=modificaObiettivi]').click(); await foto('obiettivi'); await chiudi();
+  await vai(p, 'cardio'); await p.locator('[data-az=cardioApri]').nth(1).click(); await foto('attivita'); await chiudi();
+  await p.evaluate(async () => (await import('./app/js/viste/allenamento.js')).iniziaSeduta('B')); await p.waitForSelector('text=Termina allenamento'); for (let i = 0; i < 4; i++) await p.locator('.spunta[aria-checked=false]').first().click(); await foto('seduta'); await p.locator('[data-az=menuEs]').first().click(); await foto('opzioni'); await p.locator('[data-az=sostituisci]').click(); await foto('sostituisci'); await chiudi();
+  await p.getByRole('button', { name: 'Termina allenamento' }).click(); await foto('conferma'); await p.locator('#conferma button[value=si]').click(); await p.waitForSelector('text=Seduta salvata'); await foto('fine-seduta');
+  assert.deepEqual([...new Set(problemi)], []); await a.fine();
+});
+
+// Le prove sono indipendenti: si svolgono in parallelo, tre alla volta.
+let falliti = 0; const filtro = process.env.PROVA, coda = prove.filter(([n]) => !filtro || n.includes(filtro));
+await Promise.all([1, 2, 3].map(async () => { for (let x; (x = coda.shift()); ) { const t = Date.now(); try { await x[1](); console.log(`ok   ${x[0]} (${((Date.now() - t) / 1000).toFixed(1)} s)`); } catch (e) { falliti++; console.log(`NO   ${x[0]}\n     ${String(e.message || e).slice(0, 1800)}\n${String(e.stack).split('\n').filter((l) => l.includes('e2e.mjs')).slice(0, 3).join('\n')}`); } } }));
+await browser.close(); console.log(`${motore}: ${falliti ? falliti + ' prove fallite' : 'tutte le prove superate'}. Immagini in ${cart}`); process.exit(falliti ? 1 : 0);
