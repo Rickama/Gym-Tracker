@@ -1,4 +1,4 @@
-import { S, salvaKv, salvaMisura, esporta, sostituisci } from '../stato.js';
+import { S, salvaKv, salvaMisura, esporta, esportaFoto, sostituisci, foto } from '../stato.js';
 import { html, num, giorno, numeroTra, perCampo, dataPiena, dataBreve } from '../util.js';
 import { LIVELLI, errorePesoObiettivo, etaOggi, quotaAllenamenti, minimoKcal } from '../nutrizione.js';
 import { azioni, viste, vai, disegna, apriFoglio, chiudiFoglio, conferma, messaggio, campoTesto, riga } from '../ui.js';
@@ -49,6 +49,7 @@ viste.impostazioni = () => {
     ${Math.abs(peso - pr.peso) >= 1 ? html`<section class="scheda"><p class="det">Gli obiettivi usano ${num(pr.peso)} kg. L'ultima pesata è ${num(peso)} kg.</p><button class="btn" data-az="ricalcola">Ricalcola con ${num(peso)} kg</button></section>` : ''}
     <section class="scheda blocco"><h2>Backup</h2><small>${u ? `Ultimo backup: ${dataPiena(giorno(new Date(u)))}, ore ${new Date(u).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : 'Nessun backup creato finora.'}</small>
       <div class="avviso">${icona('avviso')}<div>I dati stanno solo su questo iPhone. Rimuovere l'app dalla Home o cancellare i dati di Safari può eliminare tutto.</div></div>
+      ${foto.size ? html`<label class="opzione"><input type="checkbox" id="conFoto"><span class="cresci"><b>Includi le mie foto</b><small>${foto.size === 1 ? 'Una foto' : `${foto.size} foto`} degli esercizi: il file diventa più grande</small></span></label>` : ''}
       <button class="btn primario" data-az="esporta">${icona('condividi')}Esporta backup</button><small>Nel foglio di condivisione scegli "Salva su File" e poi "Su iPhone".</small><button class="btn" data-az="importa">${icona('importa')}Importa backup</button></section>
     <section class="scheda"><h3>Nota</h3><p class="det">I valori sono stime. L'app non sostituisce medico o dietista.</p><small>Prodotti confezionati: Open Food Facts, licenza ODbL. Alimenti comuni: vedi app/FONTI.md nel repository.</small></section>` };
 };
@@ -70,11 +71,12 @@ azioni.salvaObiettivi = async (f) => {
 
 // ---------- Backup ----------
 azioni.esporta = async (b) => {
+  const conFoto = !!document.querySelector('#conFoto')?.checked;
   b.disabled = true;
   try {
     const ora = new Date(), prima = S.kv.ultimoBackup;
     await salvaKv('ultimoBackup', ora.toISOString());
-    const ok = await condividi(new Blob([JSON.stringify(crea(await esporta(), ora))], { type: 'application/json' }), `gym-tracker-backup-${giorno(ora)}.json`);
+    const ok = await condividi(new Blob([JSON.stringify(crea(await esporta(), ora, conFoto ? await esportaFoto() : []))], { type: 'application/json' }), `gym-tracker-backup-${giorno(ora)}.json`);
     if (!ok) await salvaKv('ultimoBackup', prima);
     disegna(); messaggio(ok ? 'Backup creato' : 'Backup annullato');
   } catch { b.disabled = false; messaggio('Backup non creato. Riprova.', { errore: true }); }
@@ -83,7 +85,8 @@ azioni.esporta = async (b) => {
 export function scegliFile(accetta, multipli = false) {
   document.querySelector('#file')?.remove();
   const i = Object.assign(document.createElement('input'), { type: 'file', id: 'file', accept: accetta, multiple: multipli, className: 'nascosto', tabIndex: -1 });
-  i.setAttribute('aria-hidden', 'true'); document.body.append(i);
+  // Con un foglio aperto il resto della pagina è inerte: il selettore va al suo interno.
+  i.setAttribute('aria-hidden', 'true'); (document.querySelector('dialog[open]') || document.body).append(i);
   return new Promise((ok) => { i.onchange = () => { ok([...i.files]); i.remove(); }; i.oncancel = () => { ok([]); i.remove(); }; i.click(); });
 }
 azioni.importa = async () => {
@@ -91,12 +94,12 @@ azioni.importa = async () => {
   let r;
   try { if (f.size > 100e6) throw new Error('Il file è troppo grande.'); r = leggi(await f.text()); } catch (e) { apriFoglio('Backup non importato', () => html`<div class="avviso stop">${icona('avviso')}<div>${e.message}<br>I tuoi dati non sono stati modificati.</div></div><button class="btn primario" data-az="chiudi">Ho capito</button>`); return; }
   const a = r.anteprima, riga2 = (t, v) => html`<tr><td>${t}</td><td>${v}</td></tr>`;
-  daImportare = r.dati;
-  apriFoglio('Anteprima del backup', () => html`<table>${riga2('Creato il', a.creato && !Number.isNaN(Date.parse(a.creato)) ? dataPiena(giorno(new Date(a.creato))) : '–')}${riga2('Periodo', a.dal ? `${dataBreve(a.dal)} – ${dataPiena(a.al)}` : 'nessun dato')}${riga2('Sedute', a.sedute)}${riga2('Cardio e corse', a.cardio)}${riga2('Voci del diario', a.diario)}${riga2('Giorni con misure', a.misure)}${riga2('Alimenti tuoi', a.alimenti)}${riga2('Pasti salvati', a.pasti)}</table><p class="det">Importandolo sostituisci tutti i dati attuali.</p><button class="btn primario" data-az="importaOra">Importa e sostituisci</button><button class="btn" data-az="chiudi">Annulla</button>`, { chiusura: () => { daImportare = null; } });
+  daImportare = r;
+  apriFoglio('Anteprima del backup', () => html`<table>${riga2('Creato il', a.creato && !Number.isNaN(Date.parse(a.creato)) ? dataPiena(giorno(new Date(a.creato))) : '–')}${riga2('Periodo', a.dal ? `${dataBreve(a.dal)} – ${dataPiena(a.al)}` : 'nessun dato')}${riga2('Sedute', a.sedute)}${riga2('Cardio e corse', a.cardio)}${riga2('Voci del diario', a.diario)}${riga2('Giorni con misure', a.misure)}${riga2('Alimenti tuoi', a.alimenti)}${riga2('Pasti salvati', a.pasti)}${riga2('Foto degli esercizi', a.foto)}</table><p class="det">Importandolo sostituisci tutti i dati attuali.${foto.size ? (a.foto ? ' Le foto del backup prendono il posto di quelle degli stessi esercizi, le altre restano.' : ' Le tue foto degli esercizi restano.') : ''}</p><button class="btn primario" data-az="importaOra">Importa e sostituisci</button><button class="btn" data-az="chiudi">Annulla</button>`, { chiusura: () => { daImportare = null; } });
 };
 let daImportare = null;
 azioni.importaOra = async () => {
-  const dati = daImportare;
-  if (!dati || !(await conferma('Sostituire tutti i dati?', 'I dati presenti ora sull\'iPhone saranno sostituiti da quelli del backup.', 'Sostituisci', true))) return;
-  try { await sostituisci(dati); chiudiFoglio(); vai(S.kv.profilo ? 'oggi' : 'avvio', true); messaggio('Backup importato'); } catch { messaggio('Importazione non riuscita: i dati di prima sono intatti.', { errore: true }); }
+  const b = daImportare;
+  if (!b || !(await conferma('Sostituire tutti i dati?', 'I dati presenti ora sull\'iPhone saranno sostituiti da quelli del backup.', 'Sostituisci', true))) return;
+  try { await sostituisci(b.dati, b.foto); chiudiFoglio(); vai(S.kv.profilo ? 'oggi' : 'avvio', true); messaggio('Backup importato'); } catch { messaggio('Importazione non riuscita: i dati di prima sono intatti.', { errore: true }); }
 };

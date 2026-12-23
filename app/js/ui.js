@@ -40,12 +40,12 @@ export function aggiorna() { disegna(); if (foglio) disegnaFoglio(); }
 // --- Fogli ---
 function disegnaFoglio() {
   const d = $('#foglio'), c = $('.foglio-corpo', d), y = c?.scrollTop || 0, r = foglio.contenuto();
-  d.innerHTML = html`<header><h2>${foglio.titolo}</h2><button class="tondo" data-az="chiudi" aria-label="Chiudi">${icona('chiudi')}</button></header><div class="foglio-corpo">${r}</div>`;
+  d.innerHTML = html`<header>${foglio.indietro ? html`<button class="tondo" data-az="foglioIndietro" aria-label="Indietro">${icona('sinistra')}</button>` : ''}<h2>${foglio.titolo}</h2><button class="tondo" data-az="chiudi" aria-label="Chiudi">${icona('chiudi')}</button></header><div class="foglio-corpo">${r}</div>`;
   $('.foglio-corpo', d).scrollTop = y;
 }
-export function apriFoglio(titolo, contenuto, { chiusura } = {}) {
+export function apriFoglio(titolo, contenuto, { chiusura, indietro } = {}) {
   foglio?.chiusura?.();
-  foglio = { titolo, contenuto, chiusura };
+  foglio = { titolo, contenuto, chiusura, indietro };
   const d = $('#foglio');
   d.innerHTML = ''; disegnaFoglio();
   if (!d.open) d.showModal();
@@ -108,6 +108,7 @@ export function collegaEventi() {
 }
 azioni.vai = (b, d) => { chiudiFoglio(); vai(d.a); };
 azioni.chiudi = () => chiudiFoglio();
+azioni.foglioIndietro = () => foglio?.indietro?.();
 
 // --- Pezzi ricorrenti ---
 export const vuoto = (ico, titolo, testo, extra = '') => html`<div class="vuoto">${icona(ico)}<h3>${titolo}</h3><p>${testo}</p>${extra}</div>`;

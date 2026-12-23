@@ -6,6 +6,7 @@ import * as P from '../progressione.js';
 import { CARDIO_SEDUTA, testoCardio, AVVISO_MEDICO } from '../cardio.js';
 import { azioni, campi, viste, vai, disegna, aggiorna, apriFoglio, chiudiFoglio, ridisegnaFoglio, conferma, messaggio, vuoto, riga, segmenti, campoTesto, rotta } from '../ui.js';
 import { icona } from '../icone.js';
+import { miniatura, apriEsercizio } from './esercizio.js';
 import { rimbalzo, scoppio } from '../effetti.js';
 
 export const pillola = (tipo, piccola) => html`<span class="pillola ${/^[ABC]$/.test(tipo) ? 'p-' + tipo : 'p-X'} ${piccola ? 'piccola' : ''}" aria-hidden="true">${tipo}</span>`;
@@ -95,8 +96,15 @@ viste.allenamento = () => {
 };
 azioni.anteprima = (b, d) => {
   const s = S.kv.scheda.find((x) => x.id === d.tipo);
-  apriFoglio(`Seduta ${s.id}`, () => html`<small>${s.nome}</small><div class="lista scheda">${s.esercizi.map((e) => html`<div class="riga"><span class="cresci"><b>${e.nome}</b><small>${volumeTesto(e)}</small></span></div>`)}</div>
+  apriFoglio(`Seduta ${s.id}`, () => html`<small>${s.nome}</small><div class="lista scheda">${s.esercizi.map((e) => html`<div class="riga">${miniatura(e.id, e.nome, { tipo: s.id, id: e.id })}<span class="cresci"><b>${e.nome}</b><small>${volumeTesto(e)}</small></span></div>`)}</div>
     <button class="btn primario" data-az="inizia" data-tipo="${s.id}">${S.kv.bozza ? 'Vai alla seduta in corso' : 'Inizia'}</button>`);
+};
+
+/** Dalla seduta (uid) o dall'anteprima (tipo, id): in questo caso si può tornare all'elenco, nello stesso punto. */
+azioni.immagine = (b, d) => {
+  if (d.uid) { const v = voceDi(corrente(), d.uid); return apriEsercizio({ id: v.id, nome: v.nome, volume: volumeTesto({ ...v, serie: v.previste }), nota: v.notaTecnica }); }
+  const e = S.kv.scheda.find((x) => x.id === d.tipo).esercizi.find((x) => x.id === d.id), corpo = () => document.querySelector('.foglio-corpo'), y = corpo().scrollTop;
+  apriEsercizio({ id: e.id, nome: e.nome, volume: volumeTesto(e), nota: e.nota }, () => { azioni.anteprima(null, { tipo: d.tipo }); corpo().scrollTop = y; });
 };
 
 // ---------- Seduta (in corso o dallo storico) ----------
@@ -137,7 +145,7 @@ function bloccoEsercizio(v, s, inSuper = false) {
   const sug = !s.fine && aperto && !v.saltato && suggerimentoAperto(v.id), svolte = prec?.serie.filter((x) => x.fatta) || [];
   const classe = v.secondi ? 'sec' : v.carico ? '' : 'solo';
   return html`<${inSuper ? 'div' : 'section'} class="${inSuper ? 'superserie' : 'scheda es'} ${aperto ? 'aperto' : ''}" id="es-${v.uid}">
-    <div class="es-capo" ${inSuper ? html`style="margin-top:0"` : ''}><button data-az="apri" data-uid="${v.uid}" aria-expanded="${String(aperto)}"><span class="stato ${ok && !v.saltato ? 'ok' : ''}">${ok && !v.saltato ? icona('spunta') : v.saltato ? '–' : fatte || ''}</span><span class="cresci"><h3>${v.nome}</h3><small>${v.saltato ? 'Saltato oggi' : `${volumeTesto({ ...v, serie: v.previste })}${aperto ? '' : ` · ${fatte}/${v.serie.length}`}`}</small></span></button>
+    <div class="es-capo" ${inSuper ? html`style="margin-top:0"` : ''}>${miniatura(v.id, v.nome, { uid: v.uid })}<button data-az="apri" data-uid="${v.uid}" aria-expanded="${String(aperto)}"><h3>${v.nome}</h3><span class="riepilogo"><span class="stato ${ok && !v.saltato ? 'ok' : ''}">${ok && !v.saltato ? icona('spunta') : v.saltato ? '–' : fatte || ''}</span><small>${v.saltato ? 'Saltato oggi' : `${volumeTesto({ ...v, serie: v.previste })}${aperto ? '' : ` · ${fatte}/${v.serie.length}`}`}</small></span></button>
     <button class="tondo" data-az="menuEs" data-uid="${v.uid}" aria-label="Opzioni per ${v.nome}">${icona('menu')}</button></div>
     ${!aperto ? '' : v.saltato ? html`<button class="btn" data-az="saltaEs" data-uid="${v.uid}">Riprendi l'esercizio</button>` : html`
       ${v.sostituisce ? html`<small>Al posto di ${v.sostituisce}, solo per oggi</small>` : ''}
