@@ -155,21 +155,24 @@ azioni.salvaQta = () => {
 azioni.modificaVoce = (b, d) => { const v = S.diario.find((x) => x.id === d.id); if (!v) return; pasto = v.pasto; if (v.a) apriQuantita(v.a, v); else rapido(v); };
 
 // ---------- Inserimento rapido ----------
+const MAX = 99999; // Nessun limite pratico: ferma solo le cifre scritte per sbaglio.
 function rapido(v = null) {
   apriFoglio(v ? 'Modifica voce' : 'Solo calorie e proteine', () => html`<form data-invio="salvaRapido" data-id="${v?.id || ''}">${campoTesto('nome', 'Descrizione', v?.nome || '', { modo: 'text', segnaposto: 'facoltativa' })}<div class="due">${campoTesto('kcal', 'Calorie', perCampo(v?.kcal), { unita: 'kcal' })}${campoTesto('p', 'Proteine', perCampo(v?.p), { unita: 'g' })}</div><p class="errore-testo" id="errore" role="alert"></p><button class="btn primario">${v ? 'Salva' : `Aggiungi a ${PASTI[pasto].toLowerCase()}`}</button></form>`);
 }
 azioni.rapido = () => rapido();
 azioni.salvaRapido = (f, d) => {
-  const k = numeroTra(f.kcal.value, 0, 6000), p = numeroTra(f.p.value, 0, 400);
+  const k = numeroTra(f.kcal.value, 0, MAX), p = numeroTra(f.p.value, 0, MAX);
   if (k === null || (f.p.value.trim() && p === null)) { document.querySelector('#errore').innerHTML = html`${icona('avviso')}Inserisci le calorie; le proteine sono facoltative.`; return; }
   const v = S.diario.find((x) => x.id === d.id), n = { giorno: g, pasto, creato: Date.now(), modo: 'rapido', grammi: null, ...v, nome: f.nome.value.trim().slice(0, 80) || 'Inserimento rapido', kcal: k, p, c: null, g: null, f: null };
   if (v) { salva('diario', n); chiudiFoglio(); disegna(); } else aggiungiVoci([n], 'Voce aggiunta');
 };
 
 // ---------- Alimento inserito a mano ----------
+/** I valori sono salvati per 100 g; `rif` è il peso a cui si riferiscono quelli scritti nel modulo (per esempio un piatto intero). */
 function formCibo(a = {}) {
-  apriFoglio(a.id ? 'Modifica alimento' : 'Nuovo alimento', () => html`<form data-invio="salvaCibo" data-id="${a.id || ''}">${campoTesto('nome', 'Nome', a.nome || '', { modo: 'text' })}<small>Valori per 100 g, dall'etichetta. Lascia vuoto ciò che non conosci.</small>
-    <div class="due">${campoTesto('kcal', 'Calorie', perCampo(a.kcal), { unita: 'kcal' })}${campoTesto('p', 'Proteine', perCampo(a.p), { unita: 'g' })}${campoTesto('c', 'Carboidrati', perCampo(a.c), { unita: 'g' })}${campoTesto('g', 'Grassi', perCampo(a.g), { unita: 'g' })}${campoTesto('f', 'Fibre', perCampo(a.f), { unita: 'g' })}${campoTesto('pezzo', 'Peso di un pezzo', perCampo(a.pezzo), { unita: 'g', segnaposto: 'facoltativo' })}</div>
+  const rif = a.rif || 100, v = (k) => perCampo(a[k] === null || a[k] === undefined ? null : rif === 100 ? a[k] : arrotonda((a[k] * rif) / 100, 1));
+  apriFoglio(a.id ? 'Modifica alimento' : 'Nuovo alimento', () => html`<form data-invio="salvaCibo" data-id="${a.id || ''}">${campoTesto('nome', 'Nome', a.nome || '', { modo: 'text' })}${campoTesto('rif', 'Valori riferiti a', perCampo(rif), { unita: 'g' })}<small>Dall'etichetta: lascia 100 g. Per un piatto intero scrivi quanto pesa, anche a occhio, e i valori totali. Lascia vuoto ciò che non conosci.</small>
+    <div class="due">${campoTesto('kcal', 'Calorie', v('kcal'), { unita: 'kcal' })}${campoTesto('p', 'Proteine', v('p'), { unita: 'g' })}${campoTesto('c', 'Carboidrati', v('c'), { unita: 'g' })}${campoTesto('g', 'Grassi', v('g'), { unita: 'g' })}${campoTesto('f', 'Fibre', v('f'), { unita: 'g' })}${campoTesto('pezzo', 'Peso di un pezzo', perCampo(a.pezzo), { unita: 'g', segnaposto: 'facoltativo' })}</div>
     <label class="opzione"><input type="checkbox" name="cucina" ${a.cucina ? html`checked` : ''}><span>Piatto cucinato: chiedi i condimenti</span></label><p class="errore-testo" id="errore" role="alert"></p><button class="btn primario">Salva e indica la quantità</button></form>`);
 }
 let codiceNuovo = null;
@@ -178,11 +181,14 @@ azioni.completaCibo = () => formCibo(q.a);
 azioni.modificaCibo = () => formCibo(q.a);
 azioni.salvaCibo = (f, d) => {
   const e = (t) => { document.querySelector('#errore').innerHTML = html`${icona('avviso')}${t}`; }, nome = f.nome.value.trim().slice(0, 80); if (!nome) return e('Scrivi il nome.');
-  const v = {}; for (const [k, m] of [['kcal', 950], ['p', 100], ['c', 100], ['g', 100], ['f', 100], ['pezzo', 3000]]) { v[k] = numeroTra(f[k].value, 0, m); if (f[k].value.trim() && v[k] === null) return e(`Controlla il valore: massimo ${m} ${k === 'kcal' ? 'kcal' : 'g'}.`); }
+  const rif = f.rif.value.trim() ? numeroTra(f.rif.value, 1, MAX) : 100; if (!rif) return e('Controlla il peso a cui si riferiscono i valori.');
+  const v = {}; for (const [k, n] of [['kcal', 'calorie'], ['p', 'proteine'], ['c', 'carboidrati'], ['g', 'grassi'], ['f', 'fibre'], ['pezzo', 'peso di un pezzo']]) { v[k] = numeroTra(f[k].value, 0, MAX); if (f[k].value.trim() && v[k] === null) return e(`Controlla il valore: ${n}.`); if (k !== 'pezzo' && v[k] !== null && rif !== 100) v[k] = arrotonda((v[k] * 100) / rif, 4); }
   if (v.kcal === null) return e('Inserisci almeno le calorie.');
   const base = d.id ? cercaOvunque(d.id) || q?.a : {}, codice = base.codice || codiceNuovo;
   const a = { ...base, id: d.id || nuovoId(), nome, ...v, pezzo: v.pezzo || null, cucina: f.cucina.checked, personale: true, ...(codice ? { codice } : {}) };
   a.mancanti = [['p', 'proteine'], ['c', 'carboidrati'], ['g', 'grassi']].filter(([k]) => a[k] === null).map(([, t]) => t);
+  // Con un peso diverso da 100 g la porzione media è il piatto intero.
+  if (rif !== 100) Object.assign(a, { rif, porzione: rif, porz: null }); else if (base.rif) { delete a.rif; delete a.porzione; }
   codiceNuovo = null; const voce = d.id ? q?.voce : null;
   salva('alimenti', a); apriQuantita(a, voce);
 };
