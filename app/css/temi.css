@@ -2,10 +2,8 @@
    --ink: testo sulle campiture piene e fondo delle parti "in negativo". Nei temi chiari è quasi bianco. --r e --i: --sfondo e --ink in RGB. */
 [data-grafica=laguna]{--sunero:#F2FBFB;--sfondo:#16262D;--scheda:#192E37;--scheda2:#20404B;--rialzo:#25434E;--rialzo2:#2E5866;--bordo:#3B6470;--barra-c:#14252C;--testo:#F2FBFB;--testo2:#B4D3D7;--segna:#9FC3C8;--ink:#0F2027;--r:22,38,45;--i:15,32,39;
 --accento:#5EDEDC;--a:#5EDEDC;--b:#C3E3E4;--c:#22B4BD;--vivo:#5EDEDC;--errore:#FF9C9C;--carta:#E8F5F5;--immagine:url(../grafica/laguna.webp)}
-[data-grafica=tramonto]{--sunero:#2C150F;--sfondo:#DDD8AF;--scheda:#F4EFD6;--scheda2:#EFE5C0;--rialzo:#E3DCB6;--rialzo2:#DDD09E;--bordo:#BFB487;--barra-c:#F4EFD6;--testo:#2C150F;--testo2:#5C4430;--segna:#6B5540;--ink:#FFF7E3;--r:221,216,175;--i:255,247,227;
+[data-grafica=tramonto]{--sunero:#2C150F;--sfondo:#DDD8AF;--scheda:#F4EFD6;--scheda2:#EFE5C0;--rialzo:#E3DCB6;--rialzo2:#DDD09E;--bordo:#BFB487;--barra-c:#F4EFD6;--testo:#2C150F;--testo2:#503A28;--segna:#6B5540;--ink:#FFF7E3;--r:221,216,175;--i:255,247,227;
 --accento:#97301F;--a:#962B1A;--b:#2E5A3C;--c:#893F0E;--vivo:#F0A548;--errore:#A3112B;--carta:#FFFDF4;--immagine:url(../grafica/tramonto.webp);--sa:1;--stato:140,43,32;color-scheme:light}
-[data-grafica=onda]{--sunero:#FFF8EE;--sfondo:#1A273C;--scheda:#1D2C46;--scheda2:#263A5B;--rialzo:#2A3F63;--rialzo2:#345080;--bordo:#48618A;--barra-c:#18253A;--testo:#FFF8EE;--testo2:#C9D2E0;--segna:#B4C1D5;--ink:#152033;--r:26,39,60;--i:21,32,51;
---accento:#F0C38D;--a:#F0C38D;--b:#5AACEA;--c:#6DBBB7;--vivo:#F0C38D;--errore:#FF9F9A;--carta:#F6EEE2;--immagine:url(../grafica/onda.webp)}
 [data-grafica=fiamma]{--sunero:#FFFFFF;--sfondo:#07297F;--scheda:#0A2A78;--scheda2:#10388F;--rialzo:#173F9B;--rialzo2:#2151B5;--bordo:#3D6ACB;--barra-c:#08246B;--testo:#FFFFFF;--testo2:#C5DAFA;--segna:#B7CDF3;--ink:#06194F;--r:7,41,127;--i:6,25,79;
 --accento:#FFA45F;--a:#FF8B3D;--b:#8AD8FB;--c:#F7DCCB;--vivo:#FF8B3D;--errore:#FFB1AB;--carta:#F1F8FD;--immagine:url(../grafica/fiamma.webp)}
 [data-grafica=porcellana]{--sunero:#0C1C46;--sfondo:#EEF1F6;--scheda:#FFFFFF;--scheda2:#F3F6FC;--rialzo:#E4EAF5;--rialzo2:#D6E0F1;--bordo:#B9C7E0;--barra-c:#FFFFFF;--testo:#0C1C46;--testo2:#44547A;--segna:#53638A;--ink:#FAFBFE;--r:238,241,246;--i:250,251,254;
@@ -13,8 +11,7 @@
 [data-grafica=magma]{--sunero:#F5FAFF;--sfondo:#050719;--scheda:#0B1130;--scheda2:#121B46;--rialzo:#17224F;--rialzo2:#203068;--bordo:#2F4684;--barra-c:#070B22;--testo:#F5FAFF;--testo2:#B0C6DE;--segna:#9DB5D0;--ink:#050719;--r:5,7,25;--i:5,7,25;
 --accento:#4CCBE2;--a:#4CCBE2;--b:#FF5C69;--c:#F0A79B;--vivo:#4CCBE2;--errore:#FFA0A6;--carta:#E6F3F7;--immagine:url(../grafica/magma.webp)}
 /* Le immagini sono più vivaci dell'originale: velo pieno dietro a titolo e data, quasi assente più in basso. */
-[data-grafica]:not([data-grafica=elettrica]){--v1:.62;--v2:.7;--v3:.8;--v4:.84;--v4b:.84;--v5:.16;--grana:url(../grafica/grana.webp);--quieto:.16;--lettera:var(--grana) 0 0/180px,var(--immagine) 30% 22%/290px;--barretta:var(--immagine) 20% 30%/230px}
-[data-grafica=onda][data-grafica=onda][data-grafica=onda]{--grana:none}
+[data-grafica]:not([data-grafica=elettrica]){--v1:.62;--v2:.7;--v3:.8;--v4:.84;--v4b:.84;--v5:.16;--grana:url(../grafica/grana.webp);--go:.75;--quieto:.16;--lettera:var(--grana) 0 0/180px,var(--immagine) 0 0/100% 100%;--barretta:var(--immagine) 20% 30%/230px}
 [data-grafica=tramonto],[data-grafica=porcellana]{--spunta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");--spunta2:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23222' stroke-width='3'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");--freccia:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23444' stroke-width='2'%3E%3Cpath d='M6 10l6 6 6-6'/%3E%3C/svg%3E")}
 /* Con l'avviso di aggiornamento il primo contenuto scende: il velo lo segue. */
 :root:has(#aggiornamento>*){--giu:100px}
@@ -22,3 +19,5 @@
 .grafiche{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 10px}.grafiche button{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:14px;line-height:1.2;color:var(--testo2)}.grafiche [aria-pressed=true]{color:var(--testo);font-weight:650}
 .anteprima{position:relative;display:block;width:100%;aspect-ratio:3/4;border-radius:20px 20px 20px 6px;overflow:hidden;background:var(--grana) 0 0/100px,var(--immagine) center/cover;border:1px solid var(--bordo)}.grafiche [aria-pressed=true] .cornice{outline:3px solid var(--testo);outline-offset:2px}.cornice{display:block;width:100%;border-radius:20px 20px 20px 6px}
 .anteprima b{position:absolute;inset:auto 8px 8px;height:42%;border-radius:12px 12px 12px 4px;background:var(--scheda);display:grid;grid-template:1fr 1fr/1fr 1fr;gap:4px;padding:5px}.anteprima u{border-radius:7px;background:var(--b)}.anteprima u:first-child{grid-column:1/3;background:var(--a)}.anteprima u:last-child{background:var(--c)}
+/* Sui temi chiari la grana si vede di più: ne basta meno. */
+[data-grafica=tramonto][data-grafica=tramonto],[data-grafica=porcellana][data-grafica=porcellana]{--go:.55}

@@ -1,6 +1,6 @@
 // Service worker: mette in cache solo i file dell'app.
 // A ogni pubblicazione va cambiata VERSIONE, altrimenti gli iPhone già installati non si aggiornano.
-const VERSIONE = '2026.12.6';
+const VERSIONE = '2026.12.7';
 const CACHE = 'gym-tracker-app-' + VERSIONE;
 const FILE = [
   './', 'index.html', 'manifest.webmanifest', 'app/css/app.css', 'app/css/temi.css',
@@ -9,7 +9,7 @@ const FILE = [
   'app/js/viste/allenamento.js', 'app/js/viste/cardio.js', 'app/js/viste/cibo.js', 'app/js/viste/esercizio.js', 'app/js/viste/impostazioni.js', 'app/js/viste/oggi.js', 'app/js/viste/progressi.js',
   'app/librerie/jspdf.umd.min.js', 'app/librerie/zxing.min.js',
   'app/grafica/dela.woff2', 'app/grafica/sfondo.webp', 'app/grafica/texture.webp',
-  'app/grafica/grana.webp', 'app/grafica/laguna.webp', 'app/grafica/tramonto.webp', 'app/grafica/onda.webp', 'app/grafica/fiamma.webp', 'app/grafica/porcellana.webp', 'app/grafica/magma.webp',
+  'app/grafica/grana.webp', 'app/grafica/laguna.webp', 'app/grafica/tramonto.webp', 'app/grafica/fiamma.webp', 'app/grafica/porcellana.webp', 'app/grafica/magma.webp',
   'app/esercizi/abdominal-machine.svg', 'app/esercizi/affondi.svg', 'app/esercizi/alzate-frontali.svg', 'app/esercizi/alzate-laterali.svg',
   'app/esercizi/calf-machine.svg', 'app/esercizi/chest-press.svg', 'app/esercizi/croci-inverse.svg', 'app/esercizi/croci-manubri.svg',
   'app/esercizi/crunch-plank.svg', 'app/esercizi/curl-ez.svg', 'app/esercizi/curl-inclinata.svg', 'app/esercizi/curl-inverso-ez.svg',

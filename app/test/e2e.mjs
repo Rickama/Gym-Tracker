@@ -60,7 +60,7 @@ async function contrasti(p, nome) {
       const sf = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sfuma')) || 0, fine = document.querySelector('#testata').getBoundingClientRect().bottom + sf;
       const metti = (e, t, q, c) => { if (q.width < 2 || q.top < 0 || (sf && q.top < fine) || q.bottom > innerHeight || q.left < 0) return; const f = e.closest('.foglio-corpo')?.getBoundingClientRect(); if (f && (q.top < f.top || q.bottom > f.bottom)) return; for (const fy of [0.02, 0.5, 0.98]) { const s = document.elementFromPoint(q.left + q.width / 2, q.top + q.height * fy); if (!s || !(s === e || s.contains(e) || e.contains(s)) || s === document.body || s === document.documentElement) return; } for (let x = e; x; x = x.parentElement) if (getComputedStyle(x).opacity < 1) return; const m = c.match(/[\d.]+/g).map(Number); if (m.length < 4 || m[3]) l.push({ t: t.trim().slice(0, 30), c: m.slice(0, 3), q: [q.left, q.top, q.right, q.bottom] }); };
       const w = document.createTreeWalker(zona, NodeFilter.SHOW_TEXT);
-      for (let n; (n = w.nextNode()); ) { const e = n.parentElement; if (!n.data.trim() || !e.checkVisibility() || e.closest('.nascosto,.eroe .pillola,style,script,noscript,option')) continue; const z = document.createRange(), s = getComputedStyle(e); z.selectNodeContents(n); for (const q of z.getClientRects()) metti(e, n.data, q, e instanceof SVGElement ? s.fill : s.color); }
+      for (let n; (n = w.nextNode()); ) { const e = n.parentElement; if (!n.data.trim() || !e.checkVisibility() || e.closest('.nascosto,.lettera,style,script,noscript,option')) continue; const z = document.createRange(), s = getComputedStyle(e); z.selectNodeContents(n); for (const q of z.getClientRects()) metti(e, n.data, q, e instanceof SVGElement ? s.fill : s.color); }
       for (const e of zona.querySelectorAll('input:not([type=checkbox]),textarea,select')) { const q = e.getBoundingClientRect(), v = e.value || e.placeholder; if (v) metti(e, v, new DOMRect(q.left + 14, q.top + 14, (q.width - 28) * 0.6, q.height - 28), getComputedStyle(e, e.value ? null : '::placeholder').color); }
       const st = document.createElement('style'); st.id = 'senza-testo'; st.textContent = '*,::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important;caret-color:transparent!important}svg text{fill:transparent!important}'; document.head.append(st); return l;
     });
@@ -83,7 +83,7 @@ async function contrasti(p, nome) {
 const accostamenti = (p, nome) => p.evaluate((nome) => {
   const zona = document.querySelector('#foglio[open]') || document.querySelector('#vista'), r = [];
   // La grande lettera della scheda principale è un decoro dietro ai testi.
-  const visto = (e) => e.checkVisibility() && !e.closest('.nascosto,.eroe .pillola'), chi = (e) => `${e.tagName.toLowerCase()}${e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : ''} "${(e.textContent || e.placeholder || '').trim().slice(0, 24)}"`;
+  const visto = (e) => e.checkVisibility() && !e.closest('.nascosto,.lettera'), chi = (e) => `${e.tagName.toLowerCase()}${e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : ''} "${(e.textContent || e.placeholder || '').trim().slice(0, 24)}"`;
   // Riquadro visibile: ha uno sfondo o un bordo. I segmenti e le righe di un elenco sono attaccati per scelta.
   const pieno = (e) => { const s = getComputedStyle(e); return s.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(s.backgroundColor) || parseFloat(s.borderTopWidth) + parseFloat(s.borderLeftWidth) > 1; };
   const box = [...zona.querySelectorAll('input,select,textarea,button,.dentro,.avviso,.scheda,.segmenti,.stato,.pillola,.traccia,.vuoto')].filter((e) => visto(e) && !e.parentElement.closest('.segmenti,.dentro') && pieno(e)).map((e) => ({ e, q: e.getBoundingClientRect() }));
@@ -172,7 +172,7 @@ prova('sfondo in movimento: contrasto in ogni posizione, fermo in allenamento', 
   await p.evaluate(async () => (await import('./app/js/viste/allenamento.js')).iniziaSeduta('B')); await p.waitForSelector('h1:text("Seduta B")');
   assert.equal(await p.evaluate(() => document.getAnimations().filter((x) => x.animationName === 'deriva').length), 0, 'sfondo fermo'); await a.fine();
 });
-for (const g of ['laguna', 'tramonto', 'onda', 'fiamma', 'porcellana', 'magma']) prova(`grafica ${g}: contrasto in tutte le schermate, scelta conservata`, async () => {
+for (const g of ['laguna', 'tramonto', 'fiamma', 'porcellana', 'magma']) prova(`grafica ${g}: contrasto in tutte le schermate, scelta conservata`, async () => {
   const a = await ambiente(), p = await a.apri(), male = []; await primoAvvio(p); await riempi(p); await p.reload(); await p.waitForSelector('h1');
   await vai(p, 'impostazioni'); const chiara = ['tramonto', 'porcellana'].includes(g); await p.locator(`[data-az=grafica][data-v=${g}]`).click(); await p.waitForTimeout(100); assert.equal(await p.locator(`[data-v=${g}]`).getAttribute('aria-pressed'), 'true'); assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).colorScheme), chiara ? 'light' : 'dark');
   // Al riavvio i colori ci sono già prima che l'app disegni.
@@ -184,6 +184,15 @@ for (const g of ['laguna', 'tramonto', 'onda', 'fiamma', 'porcellana', 'magma'])
   for (const t of ['A', 'B', 'C']) { await inizia(p, t); await p.locator('.spunta').first().click(); await fermaEffetti(p); male.push(...(await contrasti(p, 'seduta ' + t))); }
   await p.locator('.mini').first().click(); await fermaEffetti(p); male.push(...(await contrasti(p, 'foglio'))); await p.keyboard.press('Escape'); await p.locator('[data-az=menuSeduta]').click(); await p.locator('[data-az=scartaSeduta]').click(); await fermaEffetti(p); male.push(...(await contrasti(p, 'conferma')));
   assert.deepEqual([...new Set(male)], []); await a.fine();
+});
+prova('lettera della seduta: lo sfondo resta fermo con quello dell\'app mentre la scheda scorre', async () => {
+  const a = await ambiente(), p = await a.apri(); await p.setViewportSize({ width: 375, height: 667 }); await primoAvvio(p); await p.waitForTimeout(700);
+  const mis = () => p.evaluate(() => { const an = (s) => document.querySelector(s).getAnimations()[0]; for (const s of ['.fondo i', '.lettera i']) an(s).pause(); const q = (s) => document.querySelector(s).getBoundingClientRect().top; return { y: scrollY, lettera: q('.lettera'), dentro: q('.lettera i'), sfasamento: Math.abs(an('.fondo i').currentTime - an('.lettera i').currentTime) }; });
+  const prima = await mis(); await p.evaluate(() => scrollTo(0, 120)); await p.waitForTimeout(200); const dopo = await mis();
+  assert.ok(Math.abs(prima.lettera - dopo.lettera - dopo.y) < 1 && dopo.y > 50, `la lettera scorre: ${JSON.stringify([prima, dopo])}`); assert.ok(Math.abs(prima.dentro - dopo.dentro) < 1, 'il suo sfondo no'); assert.ok(prima.sfasamento < 60, `a tempo con lo sfondo: ${prima.sfasamento}`);
+  // Una grafica tolta (Onda) torna all'originale senza errori.
+  await p.evaluate(async () => { localStorage.setItem('gymtracker_grafica', 'onda'); await (await import('./app/js/stato.js')).salvaKv('grafica', 'onda'); }); await p.reload(); await p.waitForSelector('h1');
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.grafica || 'elettrica'), 'elettrica'); await vai(p, 'impostazioni'); assert.equal(await p.locator('[data-v=elettrica]').getAttribute('aria-pressed'), 'true'); await a.fine();
 });
 prova('animazioni: solo al cambio di schermata, non bloccano i tocchi, ferme con Riduci movimento', async () => {
   const a = await ambiente(), p = await a.apri(); await primoAvvio(p);
@@ -206,7 +215,7 @@ prova('Oggi: icone dei gruppi della seduta, allineate, e dissolvenza solo a pagi
     // Il riquadro della lettera ha circa 23 px vuoti sopra il disegno: a -15 restano almeno 8 px visibili.
     for (const t of 'ABC') {
       await p.locator('[data-az=scegliSeduta]').click(); await p.locator(`[data-az=scelta][data-tipo=${t}]`).click(); await fermaEffetti(p);
-      const r = await p.evaluate(() => { const q = (e) => e.getBoundingClientRect(), i = [...document.querySelectorAll('.muscoli span')], b = q(document.querySelector('.eroe .primario')), l = q(document.querySelector('.eroe .pillola')); return { gruppi: i.map((e) => e.dataset.gruppo).join(), sopra: new Set(i.map((e) => Math.round(q(e).top))).size, lati: new Set(i.map((e) => Math.round(q(e).width))).size, quadre: i.every((e) => Math.abs(q(e).width - q(e).height) < 1), sinistra: Math.abs(q(i[0]).left - b.left), destra: b.right - q(i.at(-1)).right, lettera: l.top - q(i[0]).bottom, testo: document.querySelector('.eroe').innerText }; });
+      const r = await p.evaluate(() => { const q = (e) => e.getBoundingClientRect(), i = [...document.querySelectorAll('.muscoli span')], b = q(document.querySelector('.eroe .primario')), l = q(document.querySelector('.lettera')); return { gruppi: i.map((e) => e.dataset.gruppo).join(), sopra: new Set(i.map((e) => Math.round(q(e).top))).size, lati: new Set(i.map((e) => Math.round(q(e).width))).size, quadre: i.every((e) => Math.abs(q(e).width - q(e).height) < 1), sinistra: Math.abs(q(i[0]).left - b.left), destra: b.right - q(i.at(-1)).right, lettera: l.top - q(i[0]).bottom, testo: document.querySelector('.eroe').innerText }; });
       assert.equal(r.gruppi, attesi[t]); assert.deepEqual([r.sopra, r.lati, r.quadre], [1, 1, true], 'icone in fila e uguali'); assert.ok(r.sinistra < 1 && r.destra > -1, 'allineate al pulsante'); assert.ok(r.lettera >= -15, `${t}: lettera sotto le icone (${r.lettera})`); assert.doesNotMatch(r.testo, /correre/);
     }
     const sfuma = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sfuma').trim());
