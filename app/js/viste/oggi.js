@@ -5,6 +5,7 @@ import { serieFatte } from '../progressione.js';
 import { minutiTra } from '../cardio.js';
 import { azioni, viste, apriFoglio, disegna, messaggio, campoTesto } from '../ui.js';
 import { icona } from '../icone.js';
+import { muscoli } from '../muscoli.js';
 import { piano, totaliDi } from '../piano.js';
 import { pillola, avvisoLeggera, consigli } from './allenamento.js';
 
@@ -14,7 +15,7 @@ export const resta = (obiettivo, fatto, unita, titolo, classe = '') => { const r
 viste.oggi = () => {
   const g = giorno(), b = S.kv.bozza, pros = prossimaSeduta(S.sedute, S.kv.scheda), t = b?.tipo || scelta || pros, s = S.kv.scheda.find((x) => x.id === t), p = piano(), tot = totaliDi(g), m = misuraDi(g), u = ultimaMisura('peso'), min = minutiTra(S.cardio, lunedi(g), g), con = b ? '' : consigli(t);
   return { titolo: 'Oggi', tipo: t, corpo: html`<small class="data">${dataLunga(g)}</small>
-    <section class="scheda eroe blocco tono"><div class="capo"><div><small>${b ? 'Seduta in corso' : t === pros ? 'Prossima seduta' : 'Seduta scelta da te'}</small><h2>${s.nome}</h2><small>${b ? `${serieFatte(b)} serie fatte` : `${s.esercizi.length} esercizi, ${seriePerSeduta(s)} serie`}</small></div>${pillola(t)}</div>
+    <section class="scheda eroe blocco tono"><div class="capo"><div><small>${b ? 'Seduta in corso' : t === pros ? 'Prossima seduta' : 'Seduta scelta da te'}</small>${muscoli(s)}<small>${b ? `${serieFatte(b)} serie fatte` : `${s.esercizi.length} esercizi, ${seriePerSeduta(s)} serie`}</small></div>${pillola(t)}</div>
       ${con ? html`<div class="avviso">${icona('info')}<div>${con}</div></div>` : ''}
       <button class="btn primario" data-az="inizia" data-tipo="${t}">${b ? 'Riprendi' : 'Inizia'}</button>${b ? '' : html`<button class="btn" data-az="scegliSeduta">Scegli un'altra seduta</button>`}</section>
     ${avvisoLeggera()}

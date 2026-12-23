@@ -1,10 +1,10 @@
 // Service worker: mette in cache solo i file dell'app.
 // A ogni pubblicazione va cambiata VERSIONE, altrimenti gli iPhone già installati non si aggiornano.
-const VERSIONE = '2026.12.2';
+const VERSIONE = '2026.12.3';
 const CACHE = 'gym-tracker-app-' + VERSIONE;
 const FILE = [
   './', 'index.html', 'manifest.webmanifest', 'app/css/app.css',
-  'app/js/alimenti.js', 'app/js/app.js', 'app/js/backup.js', 'app/js/cardio.js', 'app/js/condividi.js', 'app/js/db.js', 'app/js/effetti.js', 'app/js/grafici.js', 'app/js/icone.js',
+  'app/js/alimenti.js', 'app/js/app.js', 'app/js/backup.js', 'app/js/cardio.js', 'app/js/condividi.js', 'app/js/db.js', 'app/js/effetti.js', 'app/js/muscoli.js', 'app/js/grafici.js', 'app/js/icone.js',
   'app/js/importa.js', 'app/js/nutrizione.js', 'app/js/off.js', 'app/js/pdf.js', 'app/js/piano.js', 'app/js/progressione.js', 'app/js/scheda.js', 'app/js/stato.js', 'app/js/ui.js', 'app/js/util.js',
   'app/js/viste/allenamento.js', 'app/js/viste/cardio.js', 'app/js/viste/cibo.js', 'app/js/viste/impostazioni.js', 'app/js/viste/oggi.js', 'app/js/viste/progressi.js',
   'app/librerie/jspdf.umd.min.js', 'app/librerie/zxing.min.js',

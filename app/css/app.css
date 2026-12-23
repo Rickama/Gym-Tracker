@@ -1,7 +1,7 @@
 @font-face{font-family:Dela;src:url(../grafica/dela.woff2) format('woff2');font-display:block}
 :root{--sfondo:#14111C;--scheda:#1E1A2B;--rialzo:#2C2640;--bordo:#40385C;--testo:#F8F6FF;--testo2:#C3BAD8;--ink:#14111C;--accento:#C6F53C;--a:#C6F53C;--b:#AF97FF;--c:#FF9A62;--errore:#FF8A93;--tono:var(--a);--titoli:Dela,system-ui,sans-serif;
 --testata:calc(64px + var(--alto) + var(--velo));
---basso:env(safe-area-inset-bottom,0px);--alto:env(safe-area-inset-top,0px);--barra:calc(58px + var(--basso));--visibile:100dvh;--tastiera:0px;--velo:0px;color-scheme:dark}
+--basso:env(safe-area-inset-bottom,0px);--alto:env(safe-area-inset-top,0px);--barra:calc(58px + var(--basso));--visibile:100dvh;--tastiera:0px;--velo:0px;--sfuma:0px;color-scheme:dark}
 /* iOS 26 sfoca i primi 34 pt circa sotto la barra di stato nelle app aggiunte alla Home: il titolo parte più in basso. */
 @supports (-webkit-touch-callout:none){@media (display-mode:standalone) and (orientation:portrait){:root{--velo:16px}}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -80,7 +80,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px 4px;t
 h1,h2,.grande,.medio,.pillola,.es h3,.titolo-super h3,.primario,.serie input{font-family:var(--titoli);font-weight:400}
 h1{font-size:30px;line-height:1.1;letter-spacing:-.5px}#testata:has(>.tondo:first-child) h1{font-size:25px}h2{font-size:19px;line-height:1.2;letter-spacing:-.3px}.grande{font-size:36px;letter-spacing:-1.4px}.medio{font-size:20px;letter-spacing:-.4px}.grande,.medio,.serie input{font-variant-numeric:normal}.valori .medio{white-space:nowrap;font-size:19px}
 /* Sfondo: due strati identici e sincronizzati. Il secondo copre i contenuti che scorrono sotto la testata. */
-.fondo{position:fixed;inset:0 0 auto;height:100lvh;z-index:-1;overflow:hidden;pointer-events:none;background:var(--sfondo)}.fondo.sopra{z-index:4;height:var(--testata)}
+.fondo{position:fixed;inset:0 0 auto;height:100lvh;z-index:-1;overflow:hidden;pointer-events:none;background:var(--sfondo)}.fondo.sopra{z-index:4;height:calc(var(--testata) + 36px);--q:calc(var(--testata) - 14px);--l:calc(14px + var(--sfuma));--m:linear-gradient(#000 var(--q),rgba(0,0,0,.9) calc(var(--q) + var(--l)*.25),rgba(0,0,0,.55) calc(var(--q) + var(--l)*.5),rgba(0,0,0,.18) calc(var(--q) + var(--l)*.75),transparent calc(var(--q) + var(--l)));-webkit-mask-image:var(--m);mask-image:var(--m)}
 .fondo i{position:absolute;top:-6lvh;left:-12vw;width:124vw;height:112lvh;background:url(../grafica/sfondo.webp) center/cover;animation:deriva 70s ease-in-out infinite alternate;will-change:transform}
 .fondo::after{content:"";position:absolute;inset:0 0 auto;height:100lvh;background:linear-gradient(rgba(20,17,28,.42) var(--alto),transparent calc(var(--alto) + var(--velo) + 10px)) top/100% var(--testata) no-repeat,linear-gradient(90deg,rgba(20,17,28,.46) 70%,transparent 92%) top/100% var(--testata) no-repeat,linear-gradient(transparent calc(var(--testata) - 26px),rgba(20,17,28,.73) var(--testata))}
 @keyframes deriva{from{transform:translate3d(-3vw,-2lvh,0) rotate(-2deg)}to{transform:translate3d(4vw,3lvh,0) rotate(3deg) scale(1.08)}}
@@ -95,7 +95,7 @@ h1{font-size:30px;line-height:1.1;letter-spacing:-.5px}#testata:has(>.tondo:firs
 .blocco{--fondo:var(--b);background:var(--fondo)!important;color:var(--ink);--testo:var(--ink);--testo2:var(--ink);--bordo:rgba(20,17,28,.3);--rialzo:rgba(20,17,28,.13);--accento:var(--ink);border-radius:10px 40px 40px 40px!important;padding:22px}
 .blocco.lime{--fondo:#C6F53C}.blocco.tono{--fondo:var(--tono)}.blocco small,.blocco p{font-weight:500}.blocco .primario{color:var(--fondo)}.blocco .traccia{background:rgba(20,17,28,.24)}.blocco .traccia>i{background-color:#C6F53C}
 .blocco .avviso{background:var(--ink);color:#F8F6FF;--testo:#F8F6FF;--accento:#C6F53C}.blocco .avviso p{color:inherit}.blocco .pieno{background:var(--ink)!important;color:#F8F6FF}.blocco .pillola{background:var(--ink);color:var(--fondo)}
-.eroe{border-radius:42px 42px 42px 10px!important;gap:14px;overflow:hidden}.eroe h2{font-size:33px;line-height:1.05;letter-spacing:-1px;margin:10px 0 12px;max-width:8.4em}.eroe .capo{position:relative;padding-bottom:84px;align-items:flex-start}.eroe .capo>div{position:relative;z-index:1}.eroe .btn{position:relative}
+.eroe{border-radius:42px 42px 42px 10px!important;gap:14px;overflow:hidden}.muscoli{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:8px;margin:12px 0 14px}.muscoli span{aspect-ratio:1;display:grid;place-items:center;background:var(--ink);color:var(--fondo);border-radius:20px 20px 20px 6px}.muscoli svg{width:84%;height:84%;fill:currentColor}.eroe .capo{position:relative;padding-bottom:84px;align-items:flex-start}.eroe .capo>div{width:100%;position:relative;z-index:1}.eroe .btn{position:relative}
 .eroe .pillola{border-radius:0;position:absolute;right:-20px;bottom:-16px;width:auto;height:auto;font-size:180px;line-height:.84;background:url(../grafica/texture.webp) center/cover;-webkit-background-clip:text;background-clip:text;color:transparent}
 [data-tipo=C] .eroe .pillola{font-size:164px}#vista>.segmenti+.capo{margin-top:10px}
 .eroe+.blocco,.avviso+.blocco{border-radius:10px 42px 42px 42px!important}.nutri .grande{font-size:40px;letter-spacing:-2px}

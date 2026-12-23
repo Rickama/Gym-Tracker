@@ -36,6 +36,7 @@ HTML, CSS e JavaScript a moduli, senza framework e senza compilazione: i file si
 | `app/js/alimenti.js` | archivio degli alimenti comuni; fonti in `app/FONTI.md` |
 | `app/js/viste/`, `ui.js`, `grafici.js` | schermate e componenti |
 | `app/js/effetti.js` | animazioni brevi, spente con "Riduci movimento" |
+| `app/js/muscoli.js` | icone dei gruppi muscolari, scelte dagli esercizi della seduta |
 | `app/grafica/` | carattere dei titoli e texture originali; sfondo, texture e icone si rigenerano con `app/test/texture.py` |
 | `app/librerie/` | jsPDF e ZXing, in locale |
 | `app/test/` | prove |
