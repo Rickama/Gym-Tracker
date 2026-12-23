@@ -32,7 +32,7 @@ async function svolgi(p, kg, rip, riserva = '2', da = 0) {
   const n = await p.evaluate(async () => (await import('./app/js/stato.js')).S.kv.bozza.esercizi.length);
   for (let i = da; i < n; i++) {
     const v = await p.evaluate(async (j) => (await import('./app/js/stato.js')).S.kv.bozza.esercizi[j], i), r = p.locator(`#es-${v.uid}`);
-    if ((await r.locator('.es-capo button').first().getAttribute('aria-expanded')) !== 'true') await r.locator('.es-capo button').first().click();
+    if ((await r.locator('.es-capo [data-az=apri]').first().getAttribute('aria-expanded')) !== 'true') await r.locator('.es-capo [data-az=apri]').first().click();
     if (v.carico && kg) await r.locator('[data-k=kg]').first().fill(kg);
     if (v.carico && kg) await r.locator('[data-k=kg]').first().blur();
     for (let s = 0; s < v.serie.length; s++) { if (rip) await r.locator('[data-k=rip]').nth(s).fill(String(rip === 'max' ? v.max : rip)); if (v.secondi) await r.locator('[data-k=sec]').nth(s).fill('40'); await r.locator('.spunta').nth(s).click(); }
@@ -125,7 +125,7 @@ prova('seduta chiusa a metà, ripresa, conclusa e carichi precedenti la volta do
   await p.getByRole('button', { name: "Scegli un'altra seduta" }).click(); await p.locator('#foglio [data-tipo=A]').click(); await p.getByRole('button', { name: 'Inizia', exact: true }).click();
   const v = await p.locator('section.es').first().innerText(); assert.match(v, /Volta scorsa .*22,5 kg × 12, 12, 12, 12 · riserva 2/);
   assert.equal(await p.locator('section.es').first().locator('[data-k=kg]').first().inputValue(), '25', 'suggerimento accettato'); assert.equal(await p.locator('section.es').first().locator('[data-k=rip]').first().getAttribute('placeholder'), '8');
-  await p.locator('section.es').nth(1).locator('.es-capo button').first().click(); assert.equal(await p.locator('section.es').nth(1).locator('[data-k=kg]').first().inputValue(), '22,5', 'suggerimento ignorato');
+  await p.locator('section.es').nth(1).locator('.es-capo [data-az=apri]').first().click(); assert.equal(await p.locator('section.es').nth(1).locator('[data-k=kg]').first().inputValue(), '22,5', 'suggerimento ignorato');
   // aggiungi, togli, salta, sostituisci: nessuna modifica alla scheda
   const e3 = p.locator('section.es').first(); await e3.locator('[data-az=piuSerie]').click(); assert.equal(await e3.locator('.spunta').count(), 5); await e3.locator('[data-az=menoSerie]').click();
   await e3.locator('[data-az=menuEs]').click(); await p.locator('#foglio [data-az=sostituisci]').click(); assert.doesNotMatch(await p.locator('#foglio').innerText(), /stacc/i); await p.locator('#foglio [data-id=chest-press]').click(); assert.match(await e3.innerText(), /Chest press/);
@@ -146,7 +146,7 @@ prova('superserie con carichi separati ed editor che non altera lo storico', asy
   await vai(p, 'storico/' + s.id); const sc = p.waitForEvent('download'); await p.locator('[data-az=pdfSeduta]').click(); const f = await sc; assert.match(f.suggestedFilename(), /^seduta-B-.*\.pdf$/); await f.saveAs(join(cart, 'seduta.pdf')); assert.equal(readFileSync(join(cart, 'seduta.pdf')).subarray(0, 5).toString(), '%PDF-');
   await vai(p, 'scheda'); const sc2 = p.waitForEvent('download'); await p.locator('[data-az=pdfScheda]').click(); await (await sc2).saveAs(join(cart, 'scheda.pdf'));
   // correzione dallo storico
-  await vai(p, 'storico/' + s.id); await p.locator('section.es .es-capo button').first().click(); await p.locator('[data-k=rip]').first().fill('9'); await p.locator('[data-az=dataSeduta]').click(); await p.fill('[name=durata]', '61'); await p.locator('#foglio .primario').click();
+  await vai(p, 'storico/' + s.id); await p.locator('section.es .es-capo [data-az=apri]').first().click(); await p.locator('[data-k=rip]').first().fill('9'); await p.locator('[data-az=dataSeduta]').click(); await p.fill('[name=durata]', '61'); await p.locator('#foglio .primario').click();
   d = await leggiDb(p); assert.equal(d.sedute[0].esercizi[0].serie[0].rip, 9); assert.equal(d.sedute[0].fine - d.sedute[0].inizio, 61 * 60e3);
   await a.fine();
 });
@@ -212,10 +212,10 @@ prova('testata: nessuna linea tra titolo e contenuti', async () => {
   const a = await ambiente(), p = await a.apri(); await primoAvvio(p);
   for (const v of ['oggi', 'allenamento', 'cibo', 'progressi', 'impostazioni']) { await vai(p, v); await fermaEffetti(p);
     // Luminosità media di ogni riga ai lati delle schede: il salto tra righe vicine non deve vedersi.
-    await p.evaluate(() => { document.querySelector('#vista').style.visibility = 'hidden'; }); const png = (await p.screenshot()).toString('base64'); await p.evaluate(() => { document.querySelector('#vista').style.visibility = ''; });
+    await p.evaluate(() => { document.querySelector('#vista').style.visibility = 'hidden'; return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }); const png = (await p.screenshot()).toString('base64'); await p.evaluate(() => { document.querySelector('#vista').style.visibility = ''; });
     const salto = await p.evaluate(async (png) => { const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode(); const k = document.createElement('canvas'); k.width = im.width; k.height = im.height; const g = k.getContext('2d'); g.drawImage(im, 0, 0); const righe = []; for (let y = 56; y < 110; y++) { const d = g.getImageData(0, y, im.width, 1).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; righe.push(s / (d.length / 4) / 3); }
       let m = 0; for (let i = 3; i + 3 <= righe.length; i++) { const q = (a) => (righe[a] + righe[a + 1] + righe[a + 2]) / 3; m = Math.max(m, Math.abs(q(i) - q(i - 3))); } return m; }, png);
-    console.log('  salto', v, salto.toFixed(2)); assert.ok(salto < 4, `${v}: salto di luminosità ${salto.toFixed(1)}`); }
+    assert.ok(salto < 4, `${v}: salto di luminosità ${salto.toFixed(1)}`); }
   await a.fine();
 });
 prova('due campi attivati nello stesso istante: il cursore resta sul secondo', async () => {
@@ -255,6 +255,71 @@ prova('importazione TCX, CSV, GPX e doppione', async () => {
   await a.fine();
 });
 
+const leggiFoto = (p) => p.evaluate(async () => { const { apri } = await import('./app/js/db.js'); const d = await apri(), l = await d.leggiFoto(); d.db.close(); return Promise.all(l.map(async (f) => { const i = await createImageBitmap(new Blob([f.dati], { type: f.tipo })); return { id: f.id, tipo: f.tipo, w: i.width, h: i.height, peso: f.dati.byteLength }; })); });
+/** Immagine inventata, creata nel browser. */
+const immagine = async (p, nome, w, h, colore) => { const b = await p.evaluate(([w, h, c]) => { const k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(w * 0.3, h * 0.3, w * 0.4, h * 0.4); return k.toDataURL('image/png').split(',')[1]; }, [w, h, colore]); const f = join(cart, nome); writeFileSync(f, Buffer.from(b, 'base64')); return f; };
+const scegliFoto = async (p, f) => { const fc = p.waitForEvent('filechooser'); await p.locator('#foglio [data-az=fotoScegli]').click(); await (await fc).setFiles(f); };
+const inizia = async (p, t) => { await p.evaluate(async (t) => { const { salvaKv } = await import('./app/js/stato.js'); await salvaKv('bozza', null); await (await import('./app/js/viste/allenamento.js')).iniziaSeduta(t); }, t); await p.waitForSelector(`h1:text("Seduta ${t}")`); };
+/** Miniature senza immagine caricata, troppo piccole o fuori dallo schermo. */
+const miniatureErrate = (p) => p.evaluate(async () => { const l = []; for (const b of document.querySelectorAll('.mini')) { const q = b.getBoundingClientRect(), i = b.querySelector('img'); if (i) await i.decode().catch(() => {}); if (!i?.naturalWidth || !i.alt || q.width < 44 || q.height < 44 || q.left < 0 || q.right > innerWidth) l.push(b.getAttribute('aria-label')); } return l; });
+
+prova('immagini: miniature in seduta e anteprima, foglio, posizione conservata alla chiusura', async () => {
+  const a = await ambiente(), p = await a.apri(); await primoAvvio(p); let tot = 0;
+  for (const t of ['A', 'B', 'C']) { await inizia(p, t); assert.deepEqual(await miniatureErrate(p), []); tot += await p.locator('.mini img').count(); }
+  assert.equal(tot, 25); assert.equal(await p.locator('svg:has(#m)').count(), 0, 'disegni non incorporati');
+  // Il nome apre e chiude; la miniatura no.
+  await p.setViewportSize({ width: 375, height: 667 }); const r = p.locator('section.es').nth(3), nome = r.locator('[data-az=apri]'), aperti = () => p.evaluate(() => [...document.querySelectorAll('[data-az=apri]')].map((b) => b.getAttribute('aria-expanded')).join());
+  const prima = await nome.getAttribute('aria-expanded'); await nome.click(); assert.notEqual(await nome.getAttribute('aria-expanded'), prima); await r.locator('[data-k=kg]').first().fill('12,5');
+  await r.locator('.mini').scrollIntoViewIfNeeded(); await p.evaluate(() => scrollBy(0, 137)); await p.evaluate(() => { const q = document.querySelectorAll('section.es')[3].getBoundingClientRect(); scrollBy(0, q.top - 200); });
+  const y = await p.evaluate(() => scrollY), st = await aperti(); assert.ok(y > 100);
+  for (const chiudi of [() => p.locator('#foglio header [data-az=chiudi]').click(), () => p.keyboard.press('Escape'), () => p.mouse.click(180, 8)]) {
+    await r.locator('.mini').click(); await p.waitForSelector('#foglio[open]'); const testo = await p.locator('#foglio').innerText(); assert.match(testo, /Affondi frontali con manubri/); assert.match(testo, /2 × 10-12/); assert.match(testo, /Busto stabile/);
+    assert.match(await p.locator('#foglio .figura img').getAttribute('alt'), /Affondi con manubri/); assert.ok(await p.locator('#foglio .figura img').evaluate(async (i) => { await i.decode(); return i.naturalWidth && i.getBoundingClientRect().width > 300; }));
+    await chiudi(); await p.waitForFunction(() => !document.querySelector('#foglio').open); await p.waitForTimeout(80); assert.equal(await p.evaluate(() => scrollY), y); assert.equal(await aperti(), st);
+  }
+  assert.equal(await r.locator('[data-k=kg]').first().inputValue(), '12,5');
+  // Sostituzioni: disegno condiviso ed esercizio senza disegno.
+  const sost = async (f) => { await r.locator('[data-az=menuEs]').click(); await p.locator('[data-az=sostituisci]').click(); await f(); await p.waitForFunction(() => !document.querySelector('#foglio').open); };
+  await sost(async () => { await p.locator('[data-az=sostituisciCon][data-id=leg-press]').click(); }); assert.equal(await r.locator('.mini.senza svg').count(), 1); await r.locator('.mini').click(); await p.waitForSelector('text=Nessun disegno per questo esercizio'); await p.locator('#foglio header [data-az=chiudi]').click();
+  assert.equal(await p.evaluate(async () => { const d = document.createElement('div'); d.innerHTML = (await import('./app/js/viste/esercizio.js')).miniatura('push-down-corda', 'Prova', {}); return d.querySelector('img').getAttribute('src'); }), 'app/esercizi/push-down.svg');
+  // Anteprima: dal disegno si torna all'elenco, nello stesso punto.
+  await vai(p, 'allenamento'); await p.locator('[data-az=anteprima]').nth(1).click(); assert.equal(await p.locator('#foglio .mini img').count(), 9); assert.deepEqual(await miniatureErrate(p), []);
+  await p.locator('#foglio .mini').last().scrollIntoViewIfNeeded(); const yf = await p.evaluate(() => document.querySelector('.foglio-corpo').scrollTop); assert.ok(yf > 0); await p.locator('#foglio .mini').last().click(); await p.waitForSelector('#foglio h2:text("Curl dei polsi")'); await p.locator('[data-az=foglioIndietro]').click();
+  await p.waitForSelector('#foglio h2:text("Seduta B")'); assert.equal(await p.evaluate(() => document.querySelector('.foglio-corpo').scrollTop), yf); await a.fine();
+});
+prova('foto personale: aggiunta, ridotta, sostituita, eliminata, ripristinata', async () => {
+  const a = await ambiente(), p = await a.apri(); await primoAvvio(p); await inizia(p, 'A'); const m = p.locator('.mini').nth(2), img = p.locator('#foglio .figura img');
+  await m.click(); const y = await p.evaluate(() => scrollY);
+  const no = join(cart, 'falsa.png'); writeFileSync(no, 'non è una foto'); await scegliFoto(p, no); await p.waitForSelector('text=non si può leggere'); assert.deepEqual(await leggiFoto(p), []);
+  await scegliFoto(p, await immagine(p, 'grande.png', 3000, 1500, '#b33')); await p.waitForSelector('text=Foto salvata'); assert.equal(await p.evaluate(() => scrollY), y, 'posizione con la nuova foto'); let f = await leggiFoto(p); assert.deepEqual(f.map((x) => [x.id, x.tipo, x.w, x.h]), [['peck-deck', 'image/jpeg', 1000, 500]]); assert.match(await img.getAttribute('src'), /^blob:/); assert.match(await m.locator('img').getAttribute('src'), /^blob:/);
+  await scegliFoto(p, await immagine(p, 'alta.png', 600, 1600, '#36b')); await p.waitForFunction(() => { const i = document.querySelector('#foglio .figura img'); return i.naturalHeight === 1000; }); f = await leggiFoto(p); assert.deepEqual([f.length, f[0].w, f[0].h], [1, 375, 1000]);
+  assert.ok(!(await p.evaluate(() => JSON.stringify({ ...localStorage }))).includes('peck-deck')); await p.reload(); await p.waitForSelector('h1:text("Seduta A")'); assert.match(await m.locator('img').getAttribute('src'), /^blob:/); assert.deepEqual(await miniatureErrate(p), []);
+  await m.click(); const y2 = await p.evaluate(() => scrollY); await p.locator('[data-az=fotoElimina]').click(); await p.waitForSelector('text=Foto eliminata'); assert.deepEqual(await leggiFoto(p), []); assert.match(await img.getAttribute('src'), /peck-deck\.svg/);
+  await p.locator('.messaggio button').click(); await p.waitForFunction(() => document.querySelector('#foglio .figura img').src.startsWith('blob:')); assert.equal((await leggiFoto(p)).length, 1); await p.locator('[data-az=fotoElimina]').click(); await p.waitForFunction(() => !document.querySelector('#foglio .figura img').src.startsWith('blob:'));
+  await p.locator('#foglio header [data-az=chiudi]').click(); await p.waitForTimeout(80); assert.equal(await p.evaluate(() => scrollY), y2); assert.match(await m.locator('img').getAttribute('src'), /peck-deck\.svg/); await a.fine();
+});
+prova('migrazione: i dati della versione precedente restano tutti', async () => {
+  const a = await ambiente(), p = await a.apri(); await primoAvvio(p); await riempi(p); await p.reload(); await p.waitForSelector('h1'); const dati = await leggiDb(p); assert.ok(dati.sedute.length > 5);
+  // Stesso indirizzo, senza l'app: si ricrea il database com'era alla versione 1.
+  await p.goto(a.srv.url + 'app/esercizi/hammer.svg'); const v = await p.evaluate(async (dati) => {
+    await new Promise((ok, no) => { const r = indexedDB.deleteDatabase('gymtracker'); r.onsuccess = ok; r.onerror = no; });
+    const { apri, MIGRAZIONI } = await import('/Gym-Tracker/app/js/db.js'), d = await apri('gymtracker', MIGRAZIONI.slice(0, 1)); await d.scrivi(Object.entries(dati).flatMap(([n, l]) => l.map((x) => ['put', n, x]))); const r = [d.db.version, d.db.objectStoreNames.contains('foto')]; d.db.close(); return r;
+  }, dati); assert.deepEqual(v, [1, false]);
+  await p.goto(a.srv.url); await p.waitForSelector('text=Prossima seduta'); assert.deepEqual(await leggiDb(p), dati); assert.deepEqual(await leggiFoto(p), []);
+  assert.equal(await p.evaluate(async () => { const d = await (await import('./app/js/db.js')).apri(), v = d.db.version; d.db.close(); return v; }), 2); await a.fine();
+});
+prova('backup con e senza foto', async () => {
+  const a = await ambiente(), p = await a.apri(); await primoAvvio(p); await riempi(p); await p.reload(); await p.waitForSelector('h1');
+  const aggiungi = async (n, c) => { await vai(p, 'allenamento'); await p.locator('[data-az=anteprima]').first().click(); await p.locator('#foglio .mini').nth(n).click(); await scegliFoto(p, await immagine(p, `f${n}.png`, 1200, 900, c)); await p.waitForSelector('text=Foto salvata'); await p.locator('#foglio header [data-az=chiudi]').click(); };
+  const esporta = async (nome, con) => { await vai(p, 'impostazioni'); assert.equal(await p.locator('#conFoto').isChecked(), false, 'escluse in partenza'); if (con) await p.locator('#conFoto').check(); const sc = p.waitForEvent('download'); await p.locator('[data-az=esporta]').click(); const f = join(cart, nome); await (await sc).saveAs(f); await p.waitForSelector('.messaggio:has-text("Backup creato")'); return f; };
+  const importa = async (f) => { await vai(p, 'impostazioni'); const fc = p.waitForEvent('filechooser'); await p.locator('[data-az=importa]').click(); await (await fc).setFiles(f); await p.waitForSelector('[data-az=importaOra]'); const t = await p.locator('#foglio').innerText(); await p.locator('[data-az=importaOra]').click(); await p.locator('#conferma button[value=si]').click(); await p.waitForSelector('text=Backup importato'); return t; };
+  await vai(p, 'impostazioni'); assert.equal(await p.locator('#conFoto').count(), 0); await aggiungi(0, '#b33'); const senza = await esporta('senza.json', false), con = await esporta('con.json', true);
+  assert.ok(!('foto' in JSON.parse(readFileSync(senza, 'utf8')))); assert.deepEqual(JSON.parse(readFileSync(con, 'utf8')).foto.map((f) => f.id), ['panca-inclinata']); const una = await leggiFoto(p), dati = JSON.parse(readFileSync(con, 'utf8')).dati;
+  await aggiungi(1, '#3b6'); assert.match(await importa(senza), /Le tue foto degli esercizi restano/); assert.equal((await leggiFoto(p)).length, 2, 'senza foto non cancella');
+  await p.evaluate(async () => { const { foto, eliminaFoto } = await import('./app/js/stato.js'); for (const k of [...foto.keys()]) await eliminaFoto(k); }); await aggiungi(2, '#36b'); assert.match(await importa(con), /Foto degli esercizi\s+1/); const dopo = await leggiFoto(p); assert.deepEqual(dopo.map((f) => f.id).sort(), ['panca-inclinata', 'peck-deck']); assert.deepEqual(dopo.find((f) => f.id === 'panca-inclinata'), una[0]); assert.deepEqual(await leggiDb(p), dati);
+  await vai(p, 'allenamento'); await p.locator('[data-az=anteprima]').first().click(); assert.match(await p.locator('#foglio .mini img').first().getAttribute('src'), /^blob:/); await a.fine();
+});
+
 prova('senza rete: si apre e registra una seduta; widget e vecchio tracker non intercettati', async () => {
   const a = await ambiente(); let p = await a.apri(); await primoAvvio(p); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => navigator.serviceWorker.controller || caches.keys().then((k) => k.length));
   await p.reload(); await p.waitForSelector('text=Prossima seduta'); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
@@ -263,7 +328,10 @@ prova('senza rete: si apre e registra una seduta; widget e vecchio tracker non i
   await p.close(); a.srv.chiudi();
   // Il server è spento. WebKit di Playwright non apre pagine in modalità offline, quindi lì si attiva subito dopo l'apertura.
   if (motore !== 'webkit') await a.ctx.setOffline(true);
-  p = await a.apri(); await a.ctx.setOffline(true); await p.waitForSelector('text=Prossima seduta'); await p.getByRole('button', { name: 'Inizia', exact: true }).click(); await svolgi(p, '30', 10); await termina(p); assert.equal((await leggiDb(p)).sedute.length, 1);
+  p = await a.apri(); await p.waitForSelector('text=Prossima seduta'); await p.getByRole('button', { name: 'Inizia', exact: true }).click(); assert.deepEqual(await miniatureErrate(p), [], 'disegni senza rete'); assert.equal(await p.evaluate(async () => { const { conDisegno, disegno } = await import('./app/js/disegni.js'); let n = 0; for (const x of conDisegno) { const i = new Image(); i.src = disegno(x).file + '?'; await i.decode(); n += i.naturalWidth === 600; } return n; }), 28);
+  // Il WebKit di prova, in modalità offline, blocca anche le immagini servite dal service worker: fin qui bastava il server spento.
+  await a.ctx.setOffline(true);
+  await svolgi(p, '30', 10); await termina(p); assert.equal((await leggiDb(p)).sedute.length, 1);
   await p.locator('#foglio [data-az=chiudi]').first().click(); await vai(p, 'cibo'); await p.locator('[data-az=aggiungi]').first().click(); await p.fill('[name=q]', 'biscotti xyz'); await p.locator('#risultati [data-az=cercaOnline]').click(); await p.waitForSelector('text=non è raggiungibile'); await p.waitForSelector('text=Inserisci a mano');
   await a.fine();
 });
@@ -345,7 +413,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) pro
         const q = e.getBoundingClientRect(), chi = `${nome}: ${e.tagName} "${(e.textContent || e.name || '').trim().slice(0, 40)}"`; if (!q.width || !e.checkVisibility() || e.closest('.nascosto')) continue;
         if (q.right > innerWidth + 1 || q.left < -1) r.push(`${chi} fuori dallo schermo`);
         for (const nodo of e.childNodes) if (nodo.nodeType === 3 && e.clientHeight) for (const m of nodo.data.matchAll(/\p{L}{3,}|\d[\d.,]+\d/gu)) { const z = document.createRange(); z.setStart(nodo, m.index); z.setEnd(nodo, m.index + m[0].length); if (new Set([...z.getClientRects()].map((x) => Math.round(x.top))).size > 1) r.push(`${chi} parola spezzata: ${m[0]}`); }
-        if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline' && e.tagName !== 'INPUT') r.push(`${chi} tagliato ${e.scrollWidth}>${e.clientWidth}`);
+        if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline' && e.tagName !== 'INPUT' && !e.matches('.mini span')) r.push(`${chi} tagliato ${e.scrollWidth}>${e.clientWidth}`);
         if (e.tagName === 'BUTTON' && (q.height < 43.5 || q.width < 43.5)) r.push(`${chi} piccolo ${q.width.toFixed(0)}×${q.height.toFixed(0)}`);
         if (e.classList.contains('spunta') && (q.height < 48 || q.width < 48)) r.push(`${chi} spunta piccola`);
         if (/INPUT|SELECT|TEXTAREA/.test(e.tagName) && parseFloat(getComputedStyle(e).fontSize) < 16) r.push(`${chi} testo del campo sotto 16 px`);
@@ -358,7 +426,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) pro
   const chiudi = () => p.locator('#foglio header [data-az=chiudi]').click();
   await foto('avvio'); await p.locator('.primario').click(); await foto('avvio-errore'); await primoAvvio(p); await foto('oggi-vuoto');
   for (const v of ['allenamento', 'storico', 'cardio', 'cibo', 'progressi']) { await vai(p, v); await foto(v + '-vuoto'); }
-  await riempi(p); await p.reload(); await p.waitForSelector('h1'); await vai(p, 'oggi'); await foto('oggi'); await vai(p, 'allenamento'); await foto('allenamento'); await p.locator('[data-az=anteprima]').nth(1).click(); await foto('anteprima'); await chiudi();
+  await riempi(p); await p.reload(); await p.waitForSelector('h1'); await vai(p, 'oggi'); await foto('oggi'); await vai(p, 'allenamento'); await foto('allenamento'); await p.locator('[data-az=anteprima]').nth(1).click(); await foto('anteprima'); await p.locator('#foglio .mini').nth(2).click(); await foto('disegno-anteprima'); await chiudi();
   for (const v of ['storico', 'storico/s1', 'scheda', 'archivio', 'cardio', 'impostazioni', 'cibo']) { await vai(p, v); if (v === 'cardio') for (const s of await p.locator('summary').all()) await s.click(); await foto(v.replace('/', '-')); }
   await p.locator('[data-az=aggiungi]').nth(2).click(); await foto('aggiungi'); await p.fill('[name=q]', 'pasta'); await foto('ricerca'); if (await p.locator('[data-id=pasta-crudo]').count()) { await p.locator('[data-az=scegliCibo]').first().click(); await foto('quantita'); await p.locator('[data-az=modoQta][data-v=unita]').click(); await foto('unita'); } await chiudi();
   await p.locator('[data-az=aggiungi]').first().click(); await p.locator('[data-az=nuovoCibo]').click(); await foto('nuovo-cibo'); await chiudi();
@@ -366,7 +434,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) pro
   await p.locator('[data-az=sezione][data-v=corpo]').click(); await p.locator('[data-az=misure]').click(); await foto('misure'); await chiudi(); await vai(p, 'scheda'); await p.locator('[data-az=editEs]').first().click(); await foto('modifica-esercizio'); await chiudi();
   await vai(p, 'impostazioni'); await p.locator('[data-az=comeCalcolo]').click(); await foto('calcolo'); await chiudi(); await p.locator('[data-az=modificaObiettivi]').click(); await foto('obiettivi'); await chiudi();
   await vai(p, 'cardio'); await p.locator('[data-az=cardioApri]').nth(1).click(); await foto('attivita'); await chiudi();
-  await p.evaluate(async () => (await import('./app/js/viste/allenamento.js')).iniziaSeduta('B')); await p.waitForSelector('text=Termina allenamento'); for (let i = 0; i < 4; i++) await p.locator('.spunta[aria-checked=false]').first().click(); await foto('seduta'); await p.locator('[data-az=menuEs]').first().click(); await foto('opzioni'); await p.locator('[data-az=sostituisci]').click(); await foto('sostituisci'); await chiudi();
+  await p.evaluate(async () => (await import('./app/js/viste/allenamento.js')).iniziaSeduta('B')); await p.waitForSelector('text=Termina allenamento'); for (let i = 0; i < 4; i++) await p.locator('.spunta[aria-checked=false]').first().click(); await foto('seduta'); await p.locator('.mini').nth(1).click(); await foto('disegno'); await scegliFoto(p, await immagine(p, `mia-${dim}.png`, 1600, 1200, '#5b6b7b')); await p.waitForSelector('text=Foto salvata'); await p.waitForFunction(() => !document.querySelector('.messaggio'), null, { timeout: 12e3 }); await foto('foto-mia'); await chiudi(); await p.locator('[data-az=menuEs]').first().click(); await foto('opzioni'); await p.locator('[data-az=sostituisci]').click(); await foto('sostituisci'); await chiudi();
   await p.getByRole('button', { name: 'Termina allenamento' }).click(); await foto('conferma'); await p.locator('#conferma button[value=si]').click(); await p.waitForSelector('text=Seduta salvata'); await foto('fine-seduta');
   assert.deepEqual([...new Set(problemi)], []); await a.fine();
 });

@@ -1,7 +1,10 @@
 // Backup: un unico file JSON. L'importazione controlla tutto prima di toccare i dati.
 import { ARCHIVI, VERSIONE_SCHEMA } from './db.js';
 
-export const crea = (dati, quando = new Date()) => ({ app: 'gym-tracker', schema: VERSIONE_SCHEMA, creato: quando.toISOString(), dati });
+const inBase64 = (b) => { const a = new Uint8Array(b); let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(s); };
+const daBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
+/** foto: elenco delle foto personali da includere; senza, il backup non ne parla. */
+export const crea = (dati, quando = new Date(), foto = []) => ({ app: 'gym-tracker', schema: VERSIONE_SCHEMA, creato: quando.toISOString(), dati, ...(foto.length ? { foto: foto.map((f) => ({ ...f, dati: inBase64(f.dati) })) } : {}) });
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v), testo = (v) => typeof v === 'string';
 const giornoOk = (v) => testo(v) && /^\d{4}-\d{2}-\d{2}$/.test(v), numONull = (v) => v === null || v === undefined || num(v);
@@ -25,7 +28,18 @@ const CONTROLLI = {
   pasti: (x) => testo(x.nome) && lista(x.voci) && x.voci.every((v) => oggetto(v) && testo(v.nome)),
 };
 export class ErroreBackup extends Error {}
-/** Restituisce { dati, anteprima } oppure lancia ErroreBackup. Non scrive nulla. */
+function leggiFoto(a) {
+  if (a === undefined) return [];
+  const visti = new Set();
+  if (!lista(a)) throw new ErroreBackup('Le foto del backup non sono leggibili.');
+  return a.map((f, i) => {
+    const no = () => new ErroreBackup(`Il backup contiene una foto non valida (voce ${i + 1}).`);
+    if (!oggetto(f) || !testo(f.id) || !f.id || visti.has(f.id) || !/^image\/(jpeg|png|webp)$/.test(f.tipo) || !testo(f.dati) || !f.dati) throw no();
+    visti.add(f.id);
+    try { return { id: f.id, tipo: f.tipo, dati: daBase64(f.dati) }; } catch { throw no(); }
+  });
+}
+/** Restituisce { dati, foto, anteprima } oppure lancia ErroreBackup. Non scrive nulla. */
 export function leggi(contenuto) {
   let b;
   try { b = JSON.parse(contenuto); } catch { throw new ErroreBackup('Il file non è un backup leggibile.'); }
@@ -43,6 +57,7 @@ export function leggi(contenuto) {
     });
     dati[n] = a;
   }
+  const foto = leggiFoto(b.foto);
   const giorni = [...dati.sedute, ...dati.cardio, ...dati.diario, ...dati.misure].map((x) => x.giorno).sort();
-  return { dati, anteprima: { creato: b.creato, dal: giorni[0] || null, al: giorni.at(-1) || null, sedute: dati.sedute.length, cardio: dati.cardio.length, diario: dati.diario.length, misure: dati.misure.length, alimenti: dati.alimenti.length, pasti: dati.pasti.length } };
+  return { dati, foto, anteprima: { creato: b.creato, dal: giorni[0] || null, al: giorni.at(-1) || null, sedute: dati.sedute.length, cardio: dati.cardio.length, diario: dati.diario.length, misure: dati.misure.length, alimenti: dati.alimenti.length, pasti: dati.pasti.length, foto: foto.length } };
 }

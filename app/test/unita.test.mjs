@@ -9,6 +9,7 @@ import * as N from '../js/nutrizione.js';
 import * as C from '../js/cardio.js';
 import * as O from '../js/off.js';
 import * as B from '../js/backup.js';
+import * as D from '../js/disegni.js';
 import { ALIMENTI } from '../js/alimenti.js';
 
 const eq = assert.deepEqual;
@@ -170,6 +171,22 @@ test('backup: rifiuta i file errati', () => {
   for (const s of ['', '{', '[]', '{"app":"altro"}', JSON.stringify({ app: 'gym-tracker', schema: 99, dati: vuoti }), JSON.stringify({ app: 'gym-tracker', schema: 1, dati: { ...vuoti, sedute: undefined } }),
     JSON.stringify({ app: 'gym-tracker', schema: 1, dati: { ...vuoti, misure: [{ giorno: 'ieri', peso: 80 }] } }), JSON.stringify({ app: 'gym-tracker', schema: 1, dati: { ...vuoti, sedute: [{ id: 'a' }] } })]) assert.throws(() => B.leggi(s), B.ErroreBackup, s);
   eq(B.leggi(JSON.stringify(B.crea(vuoti))).dati, vuoti);
+});
+test('disegni: ogni esercizio della scheda ha il suo, con testo alternativo e zona valida', () => {
+  const file = readdirSync(new URL('../esercizi/', import.meta.url)).sort();
+  eq([...D.conDisegno].sort().map((x) => x + '.svg'), file); assert.equal(file.length, 28);
+  for (const e of S.schedaIniziale().flatMap((s) => s.esercizi)) assert.equal(D.disegno(e.id)?.file, `app/esercizi/${e.id}.svg`, e.id);
+  const alt = D.conDisegno.map((x) => D.disegno(x).alt); assert.ok(alt.every((a) => a.length > 40 && a.endsWith('.'))); assert.equal(new Set(alt).size, 28);
+  for (const x of D.conDisegno) { const [a, b, c, d] = D.disegno(x).zona; assert.ok(a >= (x === 'crunch-plank' ? 0 : 250) && b >= 0 && c > a && d > b && c <= 600 && d <= 600, x); }
+  eq(D.disegno('push-down-corda'), D.disegno('push-down')); for (const x of ['leg-press', 'constructor', 'abc123']) assert.equal(D.disegno(x), null);
+});
+test('backup: foto facoltative', () => {
+  const vuoti = { kv: [], sedute: [], cardio: [], diario: [], misure: [], alimenti: [], pasti: [] }, dati = Uint8Array.from({ length: 70000 }, (_, i) => i % 256).buffer, f = { id: 'hammer', tipo: 'image/jpeg', dati };
+  const senza = JSON.stringify(B.crea(vuoti)); assert.ok(!senza.includes('foto')); eq(B.leggi(senza).foto, []);
+  const b = B.crea(vuoti, new Date(), [f]), r = B.leggi(JSON.stringify(b)); assert.equal(r.anteprima.foto, 1); eq([r.foto[0].id, r.foto[0].tipo], ['hammer', 'image/jpeg']); eq([...new Uint8Array(r.foto[0].dati)], [...new Uint8Array(dati)]);
+  // I backup creati prima delle foto restano validi.
+  eq(B.leggi(JSON.stringify({ ...B.crea(vuoti), schema: 1 })).dati, vuoti);
+  for (const x of [{}, [{ ...b.foto[0], tipo: 'image/svg+xml' }], [{ ...b.foto[0], dati: '###' }], [b.foto[0], b.foto[0]], [{ ...b.foto[0], id: '' }]]) assert.throws(() => B.leggi(JSON.stringify({ ...b, foto: x })), B.ErroreBackup);
 });
 test('service worker: elenco completo dei file, senza widget né vecchio tracker', { skip: !existsSync(new URL('../../sw.js', import.meta.url)) }, () => {
   const radice = new URL('../../', import.meta.url), sw = readFileSync(new URL('sw.js', radice), 'utf8');
