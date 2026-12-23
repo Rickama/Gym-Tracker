@@ -5,6 +5,7 @@ const P = {
   cibo: '<path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 3v18M17 21v-7h-2V7c0-2.5 1-4 3-4v18"/>',
   grafico: '<path d="M4 4v16h16M8 15l3.5-4 3 2.5L20 7"/>',
   impostazioni: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  righello: '<rect x="2.5" y="8" width="19" height="8.5" rx="2"/><path d="M6.5 8v3.5M10.2 8v5M13.9 8v3.5M17.6 8v5"/>',
   spunta: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', piu: '<path d="M12 5v14M5 12h14"/>', meno: '<path d="M5 12h14"/>', chiudi: '<path d="M6 6l12 12M18 6L6 18"/>',
   menu: '<circle cx="5.5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18.5" cy="12" r="1"/>',
   destra: '<path d="M9 5l7 7-7 7"/>', sinistra: '<path d="M15 5l-7 7 7 7"/>', su: '<path d="M6 14l6-6 6 6"/>', giu: '<path d="M6 10l6 6 6-6"/>',

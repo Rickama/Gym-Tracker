@@ -57,6 +57,16 @@ export function calcola(p, o = {}) {
 }
 
 /**
+ * Misure da fare oggi, con le stesse cadenze indicate in Progressi: almeno 4 pesate ogni 7 giorni,
+ * girovita ogni 7 giorni, circonferenze ogni 28. Una misura mai registrata è da fare.
+ */
+export function misureDovute(misure, oggi = giorno()) {
+  const da = (...k) => { const g = misure.filter((m) => m.giorno <= oggi && k.some((x) => m[x])).map((m) => m.giorno).sort().at(-1); return g ? giorniTra(g, oggi) : Infinity; };
+  const pesate = misure.filter((m) => m.peso && m.giorno <= oggi && m.giorno >= piuGiorni(oggi, -6)).length;
+  return [da('peso') > 0 && pesate < 4 && 'peso', da('girovita') >= 7 && 'girovita', da('braccio', 'avambraccio', 'torace') >= 28 && 'circonferenze'].filter(Boolean);
+}
+
+/**
  * Adeguamento dopo almeno 14 giorni: confronta la media delle pesate degli ultimi 7 giorni con quella dei 7 precedenti.
  * misure: [{ giorno, peso, girovita }]; giorniCompleti: giorni di diario segnati come completi;
  * dal: inizio del piano o ultima modifica; eserciziInCalo: quanti esercizi hanno i carichi in calo.
