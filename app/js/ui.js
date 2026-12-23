@@ -88,6 +88,9 @@ export function collegaEventi() {
   document.addEventListener('input', campo); document.addEventListener('change', campo);
   document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target.dataset.invio; if (f) azioni[f](e.target, e.target.dataset, e); });
   // Alla selezione di un numero basta scriverne un altro per sostituirlo.
+  // I contenuti si dissolvono sotto la testata, in proporzione a quanto si è scorso: a pagina ferma nulla è velato.
+  let velo = 0;
+  addEventListener('scroll', () => { const v = Math.round(Math.min(36, Math.max(0, scrollY))); if (v !== velo) document.documentElement.style.setProperty('--sfuma', `${velo = v}px`); }, { passive: true });
   document.addEventListener('focusin', (e) => { if (e.target.matches('input[inputmode]')) setTimeout(() => { if (document.activeElement !== e.target) return; try { e.target.select(); } catch { /* campo non selezionabile */ } }); });
   const d = $('#foglio');
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });

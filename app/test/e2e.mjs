@@ -53,9 +53,12 @@ async function contrasti(p, nome) {
   for (let passo = 0; passo < 6; passo++) {
     const altro = await p.evaluate((k) => { const f = document.querySelector('#foglio[open] .foglio-corpo, #conferma[open]'), e = f || document.scrollingElement; e.scrollTop = k * innerHeight * 0.7; return k === 0 || e.scrollTop > (k - 1) * innerHeight * 0.7 + 2; }, passo);
     if (!altro) break;
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const testi = await p.evaluate(() => {
       const zona = document.querySelector('#conferma[open]') || document.querySelector('#foglio[open]') || document.body, l = [];
-      const metti = (e, t, q, c) => { if (q.width < 2 || q.top < 0 || q.bottom > innerHeight || q.left < 0) return; const f = e.closest('.foglio-corpo')?.getBoundingClientRect(); if (f && (q.top < f.top || q.bottom > f.bottom)) return; for (const fy of [0.02, 0.5, 0.98]) { const s = document.elementFromPoint(q.left + q.width / 2, q.top + q.height * fy); if (!s || !(s === e || s.contains(e) || e.contains(s)) || s === document.body || s === document.documentElement) return; } for (let x = e; x; x = x.parentElement) if (getComputedStyle(x).opacity < 1) return; const m = c.match(/[\d.]+/g).map(Number); if (m.length < 4 || m[3]) l.push({ t: t.trim().slice(0, 30), c: m.slice(0, 3), q: [q.left, q.top, q.right, q.bottom] }); };
+      // I testi che si stanno dissolvendo sotto la testata, a pagina scorsa, non si misurano: spariscono di proposito.
+      const sf = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sfuma')) || 0, fine = document.querySelector('#testata').getBoundingClientRect().bottom + sf;
+      const metti = (e, t, q, c) => { if (q.width < 2 || q.top < 0 || (sf && q.top < fine) || q.bottom > innerHeight || q.left < 0) return; const f = e.closest('.foglio-corpo')?.getBoundingClientRect(); if (f && (q.top < f.top || q.bottom > f.bottom)) return; for (const fy of [0.02, 0.5, 0.98]) { const s = document.elementFromPoint(q.left + q.width / 2, q.top + q.height * fy); if (!s || !(s === e || s.contains(e) || e.contains(s)) || s === document.body || s === document.documentElement) return; } for (let x = e; x; x = x.parentElement) if (getComputedStyle(x).opacity < 1) return; const m = c.match(/[\d.]+/g).map(Number); if (m.length < 4 || m[3]) l.push({ t: t.trim().slice(0, 30), c: m.slice(0, 3), q: [q.left, q.top, q.right, q.bottom] }); };
       const w = document.createTreeWalker(zona, NodeFilter.SHOW_TEXT);
       for (let n; (n = w.nextNode()); ) { const e = n.parentElement; if (!n.data.trim() || !e.checkVisibility() || e.closest('.nascosto,.eroe .pillola,style,script,noscript,option')) continue; const z = document.createRange(), s = getComputedStyle(e); z.selectNodeContents(n); for (const q of z.getClientRects()) metti(e, n.data, q, e instanceof SVGElement ? s.fill : s.color); }
       for (const e of zona.querySelectorAll('input:not([type=checkbox]),textarea,select')) { const q = e.getBoundingClientRect(), v = e.value || e.placeholder; if (v) metti(e, v, new DOMRect(q.left + 14, q.top + 14, (q.width - 28) * 0.6, q.height - 28), getComputedStyle(e, e.value ? null : '::placeholder').color); }
@@ -182,6 +185,20 @@ prova('animazioni: solo al cambio di schermata, non bloccano i tocchi, ferme con
   await p.emulateMedia({ reducedMotion: 'reduce' }); await vai(p, 'oggi'); assert.equal(await p.locator('[data-fine]').count(), 0); await vai(p, 'seduta');
   await svolgi(p, '20', '10', '2', 1); await p.getByRole('button', { name: 'Termina allenamento' }).click(); await p.waitForSelector('text=Seduta salvata');
   assert.equal(await p.locator('.scoppio').count(), 0); assert.equal(await p.evaluate(() => document.getAnimations().length), 0, 'tutto fermo'); await a.fine();
+});
+prova('Oggi: icone dei gruppi della seduta, allineate, e dissolvenza solo a pagina scorsa', async () => {
+  for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
+    const a = await ambiente(vp), p = await a.apri(); await primoAvvio(p);
+    const attesi = { A: 'petto,spalle,addome', B: 'schiena,spalle,bicipiti,avambracci', C: 'quadricipiti,femorali,polpacci,petto,tricipiti' };
+    // Il riquadro della lettera ha circa 23 px vuoti sopra il disegno: a -15 restano almeno 8 px visibili.
+    for (const t of 'ABC') {
+      await p.locator('[data-az=scegliSeduta]').click(); await p.locator(`[data-az=scelta][data-tipo=${t}]`).click(); await fermaEffetti(p);
+      const r = await p.evaluate(() => { const q = (e) => e.getBoundingClientRect(), i = [...document.querySelectorAll('.muscoli span')], b = q(document.querySelector('.eroe .primario')), l = q(document.querySelector('.eroe .pillola')); return { gruppi: i.map((e) => e.dataset.gruppo).join(), sopra: new Set(i.map((e) => Math.round(q(e).top))).size, lati: new Set(i.map((e) => Math.round(q(e).width))).size, quadre: i.every((e) => Math.abs(q(e).width - q(e).height) < 1), sinistra: Math.abs(q(i[0]).left - b.left), destra: b.right - q(i.at(-1)).right, lettera: l.top - q(i[0]).bottom, testo: document.querySelector('.eroe').innerText }; });
+      assert.equal(r.gruppi, attesi[t]); assert.deepEqual([r.sopra, r.lati, r.quadre], [1, 1, true], 'icone in fila e uguali'); assert.ok(r.sinistra < 1 && r.destra > -1, 'allineate al pulsante'); assert.ok(r.lettera >= -15, `${t}: lettera sotto le icone (${r.lettera})`); assert.doesNotMatch(r.testo, /correre/);
+    }
+    const sfuma = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sfuma').trim());
+    await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(100); assert.equal(await sfuma(), '0px'); await p.evaluate(() => scrollTo(0, 200)); await p.waitForTimeout(100); assert.equal(await sfuma(), '36px'); await vai(p, 'cibo'); await p.waitForTimeout(100); assert.equal(await sfuma(), '0px', 'nulla di velato in cima'); await a.fine();
+  }
 });
 prova('due campi attivati nello stesso istante: il cursore resta sul secondo', async () => {
   const a = await ambiente(), p = await a.apri(); await p.waitForSelector('[name=eta]');

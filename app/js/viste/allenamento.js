@@ -76,7 +76,6 @@ azioni.leggeraStop = () => { salvaKv('leggera', null); salvaKv('cicloInizio', gi
 
 export function consigli(prossima) {
   const ultimaC = S.sedute.filter((s) => s.fine && s.tipo === 'C').sort((a, b) => b.inizio - a.inizio)[0];
-  if (prossima === 'C') return 'La prossima seduta è C (gambe): meglio non correre il giorno prima.';
   if (prossima === 'A' && ultimaC && giorniTra(ultimaC.giorno, giorno()) < 2) return 'Tra C e A lascia almeno un giorno di pausa: i tricipiti lavorano in entrambe.';
   return '';
 }
