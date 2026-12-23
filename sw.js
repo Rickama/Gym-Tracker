@@ -1,6 +1,6 @@
 // Service worker: mette in cache solo i file dell'app.
 // A ogni pubblicazione va cambiata VERSIONE, altrimenti gli iPhone già installati non si aggiornano.
-const VERSIONE = '2026.12.7';
+const VERSIONE = '2026.12.8';
 const CACHE = 'gym-tracker-app-' + VERSIONE;
 const FILE = [
   './', 'index.html', 'manifest.webmanifest', 'app/css/app.css', 'app/css/temi.css',
