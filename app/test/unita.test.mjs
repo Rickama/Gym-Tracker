@@ -183,7 +183,7 @@ test('disegni: ogni esercizio della scheda ha il suo, con testo alternativo e zo
 });
 test('grafiche: ogni palette definisce le stesse variabili e ha il suo sfondo', () => {
   const css = readFileSync(new URL('../css/temi.css', import.meta.url), 'utf8'), blocco = (k) => css.split(`\n[data-grafica=${k}]{`)[1].split('}')[0], nomi = (t) => [...t.matchAll(/--([\w-]+):/g)].map((m) => m[1]).filter((x) => !['sa', 'stato'].includes(x)).sort();
-  const altre = GRAFICHE.map(([k]) => k).slice(1); assert.equal(altre.length, 6);
+  const altre = GRAFICHE.map(([k]) => k).slice(1); assert.equal(altre.length, 5);
   for (const k of altre) { eq(nomi(blocco(k)), nomi(blocco('laguna')), k); assert.ok(existsSync(new URL(`../grafica/${k}.webp`, import.meta.url)), k); }
 });
 test('backup: foto facoltative', () => {

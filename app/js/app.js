@@ -33,7 +33,7 @@ async function serviceWorker() {
 try {
   await avvia();
   // Vale anche dopo l'importazione di un backup.
-  let grafica; const vesti = () => { if (S.kv.grafica !== grafica) applica(grafica = S.kv.grafica); };
+  let grafica; const vesti = () => { if (S.kv.grafica !== grafica) S.kv.grafica = grafica = applica(S.kv.grafica); };
   vesti(); document.addEventListener('disegnato', vesti);
   collegaEventi();
   document.addEventListener('disegnato', mostraAggiornamento);

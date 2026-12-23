@@ -32,6 +32,8 @@ export function disegna(inizio = false) {
   $('#vista').classList.toggle('entra', inizio); $('#vista').innerHTML = v.corpo;
   for (const b of document.querySelectorAll('#barra button')) { const si = TAB[vista] === b.dataset.a; b.classList.toggle('attivo', si); if (si) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   scrollTo(0, inizio ? 0 : y); riempi(prima);
+  // La lettera della seduta riprende il movimento dello sfondo dal punto in cui si trova.
+  const [sf, le] = ['.fondo i', '.lettera i'].map((s) => $(s)?.getAnimations()[0]); if (sf && le) le.currentTime = sf.currentTime;
   document.dispatchEvent(new Event('disegnato'));
 }
 /** Ridisegna sia la vista sia il foglio aperto. */

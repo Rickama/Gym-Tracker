@@ -57,16 +57,6 @@ def tramonto():
     t = morbido(t, .03)
     return sopra(base, tinta(t, [(0, '#C9A860'), (.25, '#D9A050'), (.42, '#EBA24A'), (.6, '#DE7434'), (.78, '#C2482C'), (.93, '#96301F'), (1, '#8C2B20')]), np.clip((t - .06) / .3, 0, 1) ** 1.1)
 
-def onda():
-    p = piega(.03, 21); o = tinta(np.clip(1 - nastro(p, [(-.12, -.1, .34), (.12, .1, .3), (-.06, .6, .16), (-.1, 1.2, .14), (-.12, 2.1, .16)], 3), 0, 1), [(0, '#A8957C'), (.35, '#9C8F78'), (.62, '#2F7078'), (.8, '#1F4668'), (1, '#1C2A42')])
-    def forma(o, m, centro, bordo, netto):
-        k = np.clip((m - .5) * netto + .5, 0, 1); k = k * k * (3 - 2 * k); o = sopra(o, np.array([int(bordo[i:i + 2], 16) for i in (1, 3, 5)], float), np.clip(np.clip((m - .5) * netto + 1.2, 0, 1) * 1, 0, 1)); return sopra(o, np.array([int(centro[i:i + 2], 16) for i in (1, 3, 5)], float), k)
-    pesca = np.maximum(nastro(p, [(.27, .8, .2), (.3, 1.15, .2), (.31, 1.5, .16), (.3, 2.1, .14)], 3), nastro(p, [(.3, 1.02, .22), (.52, 1.28, .2), (.72, 1.36, .22), (.87, 1.1, .17), (.88, .7, .13), (.83, .2, .1), (.84, -.1, .12)], 3))
-    blu = np.maximum(nastro(p, [(1.12, -.1, .27), (1.1, .4, .19), (1.16, .9, .2), (1.12, 1.4, .3), (.95, 1.9, .42)], 3), nastro(p, [(.52, 1.5, .11), (.58, 1.75, .2), (.72, 2.1, .3)], 3))
-    pesca, blu = morbido(pesca, .03), morbido(blu, .035)
-    o = forma(o, pesca, '#EDBE88', '#1F6E96', 6)
-    m = np.clip((blu - .18) / .55, 0, 1); return sopra(o, tinta(m, [(0, '#C9AC80'), (.35, '#6E8E8A'), (.65, '#1D72A8'), (1, '#0C69B4')]), np.clip(m * 2.2, 0, 1))
-
 def fiamma():
     p = piega(.06, 31)
     luce = somma(nastro(p, [(.16, .32, .1), (.15, .75, .17), (.3, 1.2, .16), (.42, 1.6, .22), (.6, 1.95, .36)], 2.2), nastro(p, [(-.05, .98, .08), (.2, .74, .12), (.48, .52, .1), (.74, .33, .08)], 2), nastro(p, [(.58, .1, .1), (.78, .1, .14), (.92, .36, .14), (1.06, .6, .16)], 2.2), nastro(p, [(.75, .1, .12), (.82, .38, .1), (.98, .66, .1)]) * .5, nastro(p, [(.5, 1.75, .2), (.85, 1.62, .14), (1.1, 1.4, .14)]) * .75)
@@ -91,7 +81,7 @@ def magma():
     o = tinta(np.clip(t * (1 - buio) + .5 * np.clip(caldo * 3, 0, 1) * (1 - .3 * buio), 0, 1), [(0, '#02020C'), (.14, '#070A2C'), (.3, '#123C6E'), (.48, '#1F7CA8'), (.65, '#35A9C8'), (.85, '#5CC9DA'), (1, '#8FD0D2')])
     return sopra(o, tinta(caldo, [(0, '#8FC4C2'), (.4, '#C99C92'), (.6, '#DE5A5A'), (.8, '#DB2F45'), (1, '#CC2355')]), np.clip((caldo - .2) / .3, 0, 1))
 
-SFONDI = dict(laguna=laguna, tramonto=tramonto, onda=onda, fiamma=fiamma, porcellana=porcellana, magma=magma)
+SFONDI = dict(laguna=laguna, tramonto=tramonto, fiamma=fiamma, porcellana=porcellana, magma=magma)
 if __name__ == '__main__':
     dove = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / 'grafica'
     for nome, f in SFONDI.items(): Image.fromarray(np.clip(f(), 0, 255).astype('uint8')).save(dove / f'{nome}.webp', quality=88, method=6)

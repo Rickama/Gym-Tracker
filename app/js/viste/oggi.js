@@ -23,7 +23,7 @@ viste.oggi = () => {
   const g = giorno(), b = S.kv.bozza, pros = prossimaSeduta(S.sedute, S.kv.scheda), t = b?.tipo || scelta || pros, s = S.kv.scheda.find((x) => x.id === t), p = piano(), tot = totaliDi(g), con = b ? '' : consigli(t);
   return { titolo: 'Oggi', tipo: t, corpo: html`<small class="data">${dataLunga(g)}</small>
     ${promemoria(g)}
-    <section class="scheda eroe blocco tono"><div class="capo"><div><small>${b ? 'Seduta in corso' : t === pros ? 'Prossima seduta' : 'Seduta scelta da te'}</small>${muscoli(s)}<small>${b ? `${serieFatte(b)} serie fatte` : `${s.esercizi.length} esercizi, ${seriePerSeduta(s)} serie`}</small></div>${pillola(t)}</div>
+    <section class="scheda eroe blocco tono"><div class="capo"><div><small>${b ? 'Seduta in corso' : t === pros ? 'Prossima seduta' : 'Seduta scelta da te'}</small>${muscoli(s)}<small>${b ? `${serieFatte(b)} serie fatte` : `${s.esercizi.length} esercizi, ${seriePerSeduta(s)} serie`}</small></div><span class="lettera l-${t}" aria-hidden="true"><i></i></span></div>
       ${con ? html`<div class="avviso">${icona('info')}<div>${con}</div></div>` : ''}
       <button class="btn primario" data-az="inizia" data-tipo="${t}">${b ? 'Riprendi' : 'Inizia'}</button>${b ? '' : html`<button class="btn" data-az="scegliSeduta">Scegli un'altra seduta</button>`}</section>
     <section class="scheda nutri blocco ${t === 'B' ? 'lime' : ''}"><div class="valori">${resta(p.kcal, tot.kcal, 'kcal', 'kcal')}${resta(p.proteine, tot.p, 'g di proteine', 'g', 't2')}</div></section>` };
