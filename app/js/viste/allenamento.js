@@ -136,7 +136,7 @@ function bloccoEsercizio(v, s, inSuper = false) {
   const aperto = aperti.has(v.uid), fatte = v.serie.filter((x) => x.fatta).length, ok = completa(v);
   const sug = !s.fine && aperto && !v.saltato && suggerimentoAperto(v.id), svolte = prec?.serie.filter((x) => x.fatta) || [];
   const classe = v.secondi ? 'sec' : v.carico ? '' : 'solo';
-  return html`<${inSuper ? 'div' : 'section'} class="${inSuper ? 'superserie' : 'scheda es'}" id="es-${v.uid}">
+  return html`<${inSuper ? 'div' : 'section'} class="${inSuper ? 'superserie' : 'scheda es'} ${aperto ? 'aperto' : ''}" id="es-${v.uid}">
     <div class="es-capo" ${inSuper ? html`style="margin-top:0"` : ''}><button data-az="apri" data-uid="${v.uid}" aria-expanded="${String(aperto)}"><span class="stato ${ok && !v.saltato ? 'ok' : ''}">${ok && !v.saltato ? icona('spunta') : v.saltato ? '–' : fatte || ''}</span><span class="cresci"><h3>${v.nome}</h3><small>${v.saltato ? 'Saltato oggi' : `${volumeTesto({ ...v, serie: v.previste })}${aperto ? '' : ` · ${fatte}/${v.serie.length}`}`}</small></span></button>
     <button class="tondo" data-az="menuEs" data-uid="${v.uid}" aria-label="Opzioni per ${v.nome}">${icona('menu')}</button></div>
     ${!aperto ? '' : v.saltato ? html`<button class="btn" data-az="saltaEs" data-uid="${v.uid}">Riprendi l'esercizio</button>` : html`
@@ -163,7 +163,7 @@ function gruppi(esercizi) {
   return g;
 }
 function corpoSeduta(s) {
-  return gruppi(s.esercizi).map((g) => (g.length === 1 ? bloccoEsercizio(g[0], s) : html`<section class="scheda es"><div><h3>Superserie, ${g[0].previste} giri</h3><small>Una serie di ciascun esercizio, senza pausa tra i due.</small></div>${g.map((v) => bloccoEsercizio(v, s, true))}</section>`));
+  return gruppi(s.esercizi).map((g) => (g.length === 1 ? bloccoEsercizio(g[0], s) : html`<section class="scheda es ${g.some((v) => aperti.has(v.uid)) ? 'aperto' : ''}"><div class="titolo-super"><h3>Superserie, ${g[0].previste} giri</h3><small>Una serie di ciascun esercizio, senza pausa tra i due.</small></div>${g.map((v) => bloccoEsercizio(v, s, true))}</section>`));
 }
 const bottoneAnnulla = () => html`<button class="tondo" data-az="annullaPasso" aria-label="Annulla ultima modifica" ${passi.length ? '' : html`disabled style="opacity:.4"`}>${icona('annulla')}</button>`;
 function cambia(id) { if (attuale !== id) { attuale = id; passi = []; chiaveCampo = null; } }
@@ -174,9 +174,9 @@ viste.seduta = () => {
   cambia(s.id);
   if (!s.esercizi.some((v) => aperti.has(v.uid))) { const v = s.esercizi.find((x) => !completa(x)); if (v) apriVoce(s, v.uid); }
   const tot = s.esercizi.filter((v) => !v.saltato).reduce((t, v) => t + v.serie.length, 0), f = P.serieFatte(s), c = CARDIO_SEDUTA[s.tipo];
-  return { titolo: `Seduta ${s.tipo}`, indietro: 'allenamento', senzaBarra: true, destra: html`${bottoneAnnulla()}<button class="tondo" data-az="menuSeduta" aria-label="Opzioni della seduta">${icona('menu')}</button>`, corpo: html`
-    <div><div class="capo" style="margin-bottom:8px"><small>${s.nome}${s.leggera ? ' · settimana leggera' : ''}</small><small>${f} di ${tot} serie</small></div><div class="traccia" role="progressbar" aria-label="Serie fatte" aria-valuemin="0" aria-valuenow="${f}" aria-valuemax="${tot}"><i style="width:${tot ? (f / tot) * 100 : 0}%"></i></div></div>
-    <label class="scheda opzione" style="flex-direction:row;padding-block:8px"><input type="checkbox" data-campo="riscaldamento" ${s.riscaldamento ? html`checked` : ''}><span class="cresci"><b>Riscaldamento</b><small>5 minuti facili prima dei pesi</small></span></label>
+  return { titolo: `Seduta ${s.tipo}`, tipo: s.tipo, indietro: 'allenamento', senzaBarra: true, destra: html`${bottoneAnnulla()}<button class="tondo" data-az="menuSeduta" aria-label="Opzioni della seduta">${icona('menu')}</button>`, corpo: html`
+    <div class="avanza"><div class="capo" style="margin-bottom:8px"><small>${s.nome}${s.leggera ? ' · settimana leggera' : ''}</small><small>${f} di ${tot} serie</small></div><div class="traccia" role="progressbar" aria-label="Serie fatte" aria-valuemin="0" aria-valuenow="${f}" aria-valuemax="${tot}"><i style="width:${tot ? (f / tot) * 100 : 0}%"></i></div></div>
+    <label class="scheda minore opzione" style="flex-direction:row;padding-block:8px"><input type="checkbox" data-campo="riscaldamento" ${s.riscaldamento ? html`checked` : ''}><span class="cresci"><b>Riscaldamento</b><small>5 minuti facili prima dei pesi</small></span></label>
     ${corpoSeduta(s)}
     ${c ? html`<section class="scheda"><div class="capo"><div><h3>${c.titolo}</h3><small>Dopo i pesi, massimo 15 minuti</small></div>${s.cardio ? html`<span class="stato ok">${icona('spunta')}</span>` : ''}</div><p class="det">${testoCardio(s.tipo, S.kv.cardioStato)}</p>${s.cardio ? html`<small>${durata(s.cardio.durata)}${s.cardio.sforzo ? ` · sforzo ${s.cardio.sforzo} su 10` : ''}${s.cardio.kmh ? ` · ${num(s.cardio.kmh)} km/h` : ''}</small>` : ''}<button class="btn" data-az="cardioSeduta">${s.cardio ? 'Modifica cardio' : 'Registra cardio'}</button></section>` : ''}
     <label class="campo"><span>Nota della seduta</span><textarea data-campo="notaSeduta" rows="2">${s.note}</textarea></label>

@@ -1,0 +1,18 @@
+/* C - Blocchi: campiture piene lime e viola a incastro; texture solo in lettere, barre e spunte. */
+@font-face{font-family:Dela;src:url(dela.woff2)}
+:root{--titoli:Dela,system-ui;--peso:400}
+h1{font-size:34px;letter-spacing:-.5px}#vista{gap:6px}.data{margin:0 0 8px;font-size:15px}#testata .tondo{background:var(--rialzo);color:var(--testo)}
+.scheda{border-radius:26px}.eroe{background:var(--tono);color:var(--ink);border-radius:44px 44px 44px 10px;padding:24px 22px 22px;gap:14px;overflow:hidden;position:relative}.eroe small{color:var(--ink);font-weight:600;opacity:1}
+.eroe h2{font-size:33px;line-height:1.04;letter-spacing:-1px;margin:10px 0 12px;max-width:8.2em}.eroe .capo{position:relative;padding-bottom:84px;align-items:flex-start}
+.eroe .pillola{border-radius:0!important;position:absolute;right:-20px;bottom:-16px;width:auto;height:auto;font-size:180px;line-height:.84;background:url(c.webp) center/cover!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent}
+.eroe .primario{background:var(--ink);color:var(--accento);position:relative}[data-tipo=B] .eroe .primario{color:var(--b)}.scheda.eroe .btn:not(.primario){background:rgba(20,17,28,.14);color:var(--ink);position:relative}.eroe .avviso{background:rgba(20,17,28,.92);color:var(--testo);position:relative}
+.btn{border-radius:18px;min-height:52px}.primario{min-height:60px;font:400 18px/1.1 var(--titoli)}
+.nutri{background:var(--b);color:var(--ink);border-radius:10px 44px 44px 44px;padding:22px}.nutri small{color:var(--ink);font-weight:500}.nutri .grande{font-size:42px;letter-spacing:-2px}.nutri .traccia{background:rgba(20,17,28,.22);height:16px;border-radius:8px}.nutri .traccia>i{background:url(c.webp) 30% 20%/220px;border-radius:8px}
+.scheda.nutri .btn:not(.primario){background:var(--ink);color:var(--testo)}[data-tipo=B] .nutri{background:var(--a)}
+.minore{background:var(--scheda)}.peso{border-radius:44px 10px 26px 26px}.minuti{border-radius:26px 26px 44px 44px;background:var(--rialzo)}.scheda.minuti .btn:not(.primario){background:var(--accento);color:var(--ink)}
+.pillola{border-radius:50%}
+[data-vista=seduta] #testata{background:var(--tono);color:var(--ink)}[data-vista=seduta] #testata .tondo{background:rgba(20,17,28,.9);color:var(--testo)}
+.avanza{background:var(--tono);color:var(--ink);margin:-4px -16px 6px;padding:4px 18px 22px;border-radius:0 0 40px 40px}.avanza small{color:var(--ink);font-weight:600}.avanza .traccia{height:18px;border-radius:9px;background:rgba(20,17,28,.24)}.avanza .traccia>i{background:url(c.webp) 30% 20%/240px;border-radius:9px}
+.es h3{font-size:16px;letter-spacing:-.3px;line-height:1.2}.es:not(.aperto){background:none;padding-block:10px;border-radius:0;border-bottom:1px solid var(--bordo)}.es.aperto{background:#262038;border-radius:36px 36px 36px 10px;padding:22px 16px}.es.aperto .es-capo h3{font-size:23px;line-height:1.08}
+.superserie .es-capo h3{font-size:19px!important}.serie input{font:400 21px/1 var(--titoli);border-radius:16px;background:#14111C}.spunta{border-radius:20px 20px 20px 6px;border-color:var(--b)}.dentro,.segmenti,input,.chip{border-radius:16px}.segmenti button{border-radius:13px}
+#barra{background:#1A1626}
