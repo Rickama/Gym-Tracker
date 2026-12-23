@@ -33,7 +33,7 @@ export function rimbalzo(e) {
   if (e && !fermo()) e.animate([{ transform: 'scale(.78)' }, { transform: 'scale(1.2)', offset: 0.45 }, { transform: 'scale(.95)', offset: 0.75 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
 }
 
-const COLORI = ['#C6F53C', '#AF97FF', '#FF9A62', '#C6F53C', '#F8F6FF'];
+const COLORI = ['a', 'b', 'c', 'vivo', 'testo'].map((x) => `var(--${x})`);
 /** Schizzi di colore dal pulsante toccato; con grande=true dal centro dello schermo, sopra anche ai fogli. */
 export function scoppio(da, grande = false) {
   if (fermo() || (!da && !grande)) return;

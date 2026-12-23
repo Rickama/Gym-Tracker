@@ -172,6 +172,19 @@ prova('sfondo in movimento: contrasto in ogni posizione, fermo in allenamento', 
   await p.evaluate(async () => (await import('./app/js/viste/allenamento.js')).iniziaSeduta('B')); await p.waitForSelector('h1:text("Seduta B")');
   assert.equal(await p.evaluate(() => document.getAnimations().filter((x) => x.animationName === 'deriva').length), 0, 'sfondo fermo'); await a.fine();
 });
+for (const g of ['laguna', 'tramonto', 'onda', 'fiamma', 'porcellana', 'magma']) prova(`grafica ${g}: contrasto in tutte le schermate, scelta conservata`, async () => {
+  const a = await ambiente(), p = await a.apri(), male = []; await primoAvvio(p); await riempi(p); await p.reload(); await p.waitForSelector('h1');
+  await vai(p, 'impostazioni'); const chiara = ['tramonto', 'porcellana'].includes(g); await p.locator(`[data-az=grafica][data-v=${g}]`).click(); await p.waitForTimeout(100); assert.equal(await p.locator(`[data-v=${g}]`).getAttribute('aria-pressed'), 'true'); assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).colorScheme), chiara ? 'light' : 'dark');
+  // Al riavvio i colori ci sono già prima che l'app disegni.
+  await p.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { window.subito = document.documentElement.dataset.grafica; })); await p.reload(); await p.waitForSelector('h1'); assert.equal(await p.evaluate(() => window.subito), g); assert.equal(kv(await leggiDb(p), 'grafica'), g);
+  assert.equal(await p.evaluate(() => document.querySelector('meta[name=theme-color]').content), await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sfondo').trim()));
+  for (const v of ['oggi', 'allenamento', 'cibo', 'progressi', 'cardio', 'storico', 'impostazioni']) { await vai(p, v); await fermaEffetti(p); for (const k of ['oggi', 'cibo'].includes(v) ? [0, 0.5, 0.999] : [0]) { await p.evaluate((k) => { for (const x of document.getAnimations()) if (x.animationName === 'deriva') { x.pause(); x.currentTime = 70000 * k; } }, k); male.push(...(await contrasti(p, `${v} ${k}`))); } }
+  for (const v of ['oggi', 'cibo']) { await vai(p, v); await fermaEffetti(p); await p.evaluate(() => { document.querySelector('#aggiornamento').innerHTML = '<div class="avviso"><div><b>Aggiornamento disponibile</b><br><button class="testo-btn">Aggiorna ora</button></div></div>'; }); for (const k of [0, 0.5, 0.999]) { await p.evaluate((k) => { for (const x of document.getAnimations()) if (x.animationName === 'deriva') { x.pause(); x.currentTime = 70000 * k; } }, k); male.push(...(await contrasti(p, `${v} con avviso ${k}`))); } }
+  await vai(p, 'progressi'); for (const s of ['cibo', 'forza', 'cardio']) { await p.locator(`[data-az=sezione][data-v=${s}]`).click(); await fermaEffetti(p); male.push(...(await contrasti(p, s))); }
+  for (const t of ['A', 'B', 'C']) { await inizia(p, t); await p.locator('.spunta').first().click(); await fermaEffetti(p); male.push(...(await contrasti(p, 'seduta ' + t))); }
+  await p.locator('.mini').first().click(); await fermaEffetti(p); male.push(...(await contrasti(p, 'foglio'))); await p.keyboard.press('Escape'); await p.locator('[data-az=menuSeduta]').click(); await p.locator('[data-az=scartaSeduta]').click(); await fermaEffetti(p); male.push(...(await contrasti(p, 'conferma')));
+  assert.deepEqual([...new Set(male)], []); await a.fine();
+});
 prova('animazioni: solo al cambio di schermata, non bloccano i tocchi, ferme con Riduci movimento', async () => {
   const a = await ambiente(), p = await a.apri(); await primoAvvio(p);
   await p.evaluate(async () => (await import('./app/js/viste/allenamento.js')).iniziaSeduta('A')); await p.waitForSelector('text=Termina allenamento');

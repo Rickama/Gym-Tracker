@@ -14,7 +14,7 @@ const sedutaOk = (s) => oggetto(s) && num(s.inizio) && giornoOk(s.giorno) && tes
   && s.esercizi.every((v) => esercizioOk(v) && lista(v.serie) && v.serie.every((x) => oggetto(x) && numONull(x.kg) && numONull(x.rip) && numONull(x.sec)));
 const KV = {
   profilo: (v) => oggetto(v) && ['M', 'F'].includes(v.sesso) && num(v.eta) && num(v.altezza) && num(v.peso) && num(v.attivita),
-  obiettivi: oggetto, bozza: (v) => v === null || sedutaOk(v), promemoria: (v) => v === null || giornoOk(v), preferiti: lista, completi: lista, prossimi: oggetto,
+  obiettivi: oggetto, bozza: (v) => v === null || sedutaOk(v), grafica: testo, promemoria: (v) => v === null || giornoOk(v), preferiti: lista, completi: lista, prossimi: oggetto,
   scheda: (v) => lista(v) && v.length > 0 && v.every((s) => oggetto(s) && testo(s.id) && testo(s.nome) && lista(s.esercizi) && s.esercizi.every((e) => esercizioOk(e) && num(e.serie) && num(e.min) && num(e.max))),
   cardioStato: (v) => oggetto(v) && oggetto(v.cyclette) && oggetto(v.corsa) && num(v.cyclette.fase) && v.cyclette.fase >= 0 && v.cyclette.fase <= 2 && num(v.corsa.fase) && v.corsa.fase >= 0 && v.corsa.fase <= 3 && num(v.kmh),
 };

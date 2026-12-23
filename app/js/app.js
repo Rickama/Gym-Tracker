@@ -1,6 +1,7 @@
 // Avvio dell'app e aggiornamenti.
 import { avvia, S, suErrore } from './stato.js';
 import { html } from './util.js';
+import { applica } from './temi.js';
 import { icona } from './icone.js';
 import { azioni, collegaEventi, disegna, vai, rotta, messaggio, impostaGuardia } from './ui.js';
 import './viste/allenamento.js';
@@ -31,6 +32,9 @@ async function serviceWorker() {
 
 try {
   await avvia();
+  // Vale anche dopo l'importazione di un backup.
+  let grafica; const vesti = () => { if (S.kv.grafica !== grafica) applica(grafica = S.kv.grafica); };
+  vesti(); document.addEventListener('disegnato', vesti);
   collegaEventi();
   document.addEventListener('disegnato', mostraAggiornamento);
   impostaGuardia(() => (S.kv.profilo ? null : 'avvio'));

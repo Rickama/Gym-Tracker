@@ -38,6 +38,7 @@ HTML, CSS e JavaScript a moduli, senza framework e senza compilazione: i file si
 | `app/js/effetti.js` | animazioni brevi, spente con "Riduci movimento" |
 | `app/js/muscoli.js` | icone dei gruppi muscolari, scelte dagli esercizi della seduta |
 | `app/esercizi/`, `app/js/disegni.js` | disegni degli esercizi (il nome del file è l'id in `scheda.js`), testi alternativi e zona della miniatura |
+| `app/css/temi.css`, `app/js/temi.js` | grafiche alternative; gli sfondi si rigenerano con `app/test/sfondi.py` |
 | `app/js/viste/esercizio.js` | miniatura, foglio dell'esercizio, foto personali (solo in IndexedDB) |
 | `app/grafica/` | carattere dei titoli e texture originali; sfondo, texture e icone si rigenerano con `app/test/texture.py` |
 | `app/librerie/` | jsPDF e ZXing, in locale |
