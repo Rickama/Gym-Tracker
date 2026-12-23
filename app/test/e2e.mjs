@@ -41,6 +41,27 @@ async function svolgi(p, kg, rip, riserva = '2', da = 0) {
 }
 const termina = async (p) => { await p.getByRole('button', { name: 'Termina allenamento' }).click(); await p.waitForSelector('text=Seduta salvata'); };
 
+/** Testi coperti da campi o pulsanti, e riquadri visibili sovrapposti o attaccati (meno di 4 px). */
+const accostamenti = (p, nome) => p.evaluate((nome) => {
+  const zona = document.querySelector('#foglio[open]') || document.querySelector('#vista'), r = [];
+  const visto = (e) => e.checkVisibility() && !e.closest('.nascosto'), chi = (e) => `${e.tagName.toLowerCase()}${e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : ''} "${(e.textContent || e.placeholder || '').trim().slice(0, 24)}"`;
+  // Riquadro visibile: ha uno sfondo o un bordo. I segmenti e le righe di un elenco sono attaccati per scelta.
+  const pieno = (e) => { const s = getComputedStyle(e); return s.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(s.backgroundColor) || parseFloat(s.borderTopWidth) + parseFloat(s.borderLeftWidth) > 1; };
+  const box = [...zona.querySelectorAll('input,select,textarea,button,.dentro,.avviso,.scheda,.segmenti,.stato,.pillola,.traccia,.vuoto')].filter((e) => visto(e) && !e.parentElement.closest('.segmenti,.dentro') && pieno(e)).map((e) => ({ e, q: e.getBoundingClientRect() }));
+  const cam = document.createTreeWalker(zona, NodeFilter.SHOW_TEXT);
+  for (let n; (n = cam.nextNode()); ) {
+    const g = n.parentElement; if (!n.data.trim() || !visto(g)) continue;
+    const z = document.createRange(); z.selectNodeContents(n);
+    for (const t of z.getClientRects()) for (const { e, q } of box) if (!e.contains(g) && Math.min(t.right, q.right) - Math.max(t.left, q.left) > 1 && Math.min(t.bottom, q.bottom) - Math.max(t.top, q.top) > 1) r.push(`${nome}: testo "${n.data.trim().slice(0, 24)}" coperto da ${chi(e)}`);
+  }
+  box.forEach((a, i) => { for (const b of box.slice(i + 1)) {
+    if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
+    const x = Math.max(a.q.left, b.q.left) - Math.min(a.q.right, b.q.right), y = Math.max(a.q.top, b.q.top) - Math.min(a.q.bottom, b.q.bottom);
+    if (Math.max(x, y) < 3.5) r.push(`${nome}: ${chi(a.e)} e ${chi(b.e)} a ${Math.max(x, y).toFixed(1)} px`);
+  } });
+  return [...new Set(r)];
+}, nome);
+
 prova('seduta chiusa a metà, ripresa, conclusa e carichi precedenti la volta dopo', async () => {
   const a = await ambiente(); let p = await a.apri(); await primoAvvio(p);
   await p.getByRole('button', { name: 'Inizia', exact: true }).click(); await p.waitForSelector('text=Termina allenamento');
@@ -89,6 +110,19 @@ prova('superserie con carichi separati ed editor che non altera lo storico', asy
   await vai(p, 'storico/' + s.id); await p.locator('section.es .es-capo button').first().click(); await p.locator('[data-k=rip]').first().fill('9'); await p.locator('[data-az=dataSeduta]').click(); await p.fill('[name=durata]', '61'); await p.locator('#foglio .primario').click();
   d = await leggiDb(p); assert.equal(d.sedute[0].esercizi[0].serie[0].rip, 9); assert.equal(d.sedute[0].fine - d.sedute[0].inizio, 61 * 60e3);
   await a.fine();
+});
+
+for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) prova(`sedute A, B, C tutte aperte ${vp.width} × ${vp.height}: nessun testo coperto, nessun elemento attaccato`, async () => {
+  const a = await ambiente(vp), p = await a.apri(), male = []; await primoAvvio(p);
+  for (const tipo of ['A', 'B', 'C']) {
+    await p.evaluate(async (t) => { const { S, salvaKv } = await import('./app/js/stato.js'); salvaKv('bozza', null); await (await import('./app/js/viste/allenamento.js')).iniziaSeduta(t); S.kv.bozza.esercizi.forEach((v, i) => { v.nota = i % 2 ? 'Nota di prova' : ''; v.dolore = i === 1; }); }, tipo);
+    await p.waitForSelector(`h1:text("Seduta ${tipo}")`);
+    for (let b; await (b = p.locator('.es-capo button[aria-expanded=false]').first()).count(); ) await b.click();
+    male.push(...(await accostamenti(p, `seduta ${tipo}`)));
+    // Tutte le serie spuntate: compare anche la domanda sulla riserva.
+    await svolgi(p, '20', '10'); male.push(...(await accostamenti(p, `seduta ${tipo} svolta`)));
+  }
+  assert.deepEqual(male, []); await a.fine();
 });
 
 prova('backup: esporta, cancella, importa; un file errato non modifica nulla', async () => {
@@ -215,6 +249,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) pro
         if (e.classList.contains('spunta') && (q.height < 48 || q.width < 48)) r.push(`${chi} spunta piccola`);
         if (/INPUT|SELECT|TEXTAREA/.test(e.tagName) && parseFloat(getComputedStyle(e).fontSize) < 16) r.push(`${chi} testo del campo sotto 16 px`);
       } return r; }, nome)));
+    problemi.push(...(await accostamenti(p, nome)));
     await p.screenshot({ path: join(cart, `${dim}-${String(++n).padStart(2, '0')}-${nome}.png`), fullPage: !(await p.locator('#foglio[open]').count()) });
   };
   const chiudi = () => p.locator('#foglio header [data-az=chiudi]').click();

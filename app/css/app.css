@@ -1,5 +1,7 @@
 :root{--sfondo:#1F1E1D;--scheda:#262624;--rialzo:#30302E;--bordo:#3E3D3A;--testo:#FAF9F5;--testo2:#B0AEA5;--accento:#D97757;--a:#D97757;--b:#6A9BCC;--c:#8FA66E;--errore:#EF6461;
---basso:env(safe-area-inset-bottom,0px);--alto:env(safe-area-inset-top,0px);--barra:calc(58px + var(--basso));--visibile:100dvh;--tastiera:0px;color-scheme:dark}
+--basso:env(safe-area-inset-bottom,0px);--alto:env(safe-area-inset-top,0px);--barra:calc(58px + var(--basso));--visibile:100dvh;--tastiera:0px;--velo:0px;color-scheme:dark}
+/* iOS 26 sfoca i primi 34 pt circa sotto la barra di stato nelle app aggiunte alla Home: il titolo parte più in basso. */
+@supports (-webkit-touch-callout:none){@media (display-mode:standalone) and (orientation:portrait){:root{--velo:16px}}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{background:var(--sfondo);-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;color:var(--testo);background:var(--sfondo);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;overscroll-behavior-y:none}
@@ -9,7 +11,7 @@ button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;text-align:inherit}
 :focus-visible{outline:2px solid var(--testo);outline-offset:2px}dialog:focus{outline:none}.dentro>input:focus-visible{outline:none}.dentro:focus-within{outline:2px solid var(--testo);outline-offset:1px}
 .ico{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#testata{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:calc(var(--alto) + 10px) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));background:var(--sfondo);min-height:calc(64px + var(--alto))}
+#testata{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:calc(var(--alto) + var(--velo) + 10px) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));background:var(--sfondo);min-height:calc(64px + var(--alto) + var(--velo))}
 #vista{padding:4px max(16px,env(safe-area-inset-right)) calc(var(--barra) + 24px) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:12px;max-width:640px;margin:auto}
 .senza-barra #vista{padding-bottom:calc(var(--basso) + 24px)}.senza-barra #barra,.tastiera #barra{display:none}
 #barra{position:fixed;inset:auto 0 0;z-index:6;display:grid;grid-template-columns:repeat(4,1fr);background:var(--scheda);border-top:1px solid var(--bordo);padding:4px 4px var(--basso)}
@@ -52,7 +54,7 @@ summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:
 .serie{display:grid;grid-template-columns:22px 1fr 1fr 56px;gap:8px;align-items:center}.serie.sec{grid-template-columns:22px 1fr 1fr 56px}.serie.solo{grid-template-columns:22px 1fr 56px}.serie>small{text-align:center}.serie>b{color:var(--testo2);font-size:15px;text-align:center}
 .serie input{text-align:center;font-size:22px;font-weight:600;min-height:52px;padding:4px}.serie input::placeholder{font-weight:400}.serie.testa{margin-bottom:-6px}
 .spunta{width:56px;height:52px;border-radius:12px;border:2px solid #8a8880;display:grid;place-items:center;color:transparent}.spunta .ico{width:28px;height:28px;stroke-width:3}.spunta[aria-checked=true]{background:var(--c);border-color:var(--c);color:#1F1E1D}
-.superserie{border-top:1px solid var(--bordo);padding-top:12px;margin-top:4px}
+.superserie{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--bordo);padding-top:12px;margin-top:4px}
 .voce{display:flex;align-items:center;gap:8px;min-height:52px;border-top:1px solid var(--bordo);margin-right:-10px}.voce>button:first-child{flex:1;min-width:0;padding:8px 0}.voce .k{font-weight:600;text-align:right;white-space:nowrap}
 /* Fogli */
 dialog{border:0;color:inherit;background:var(--scheda);padding:0}dialog::backdrop{background:rgba(0,0,0,.6)}
