@@ -9,6 +9,7 @@ import * as N from '../js/nutrizione.js';
 import * as C from '../js/cardio.js';
 import * as O from '../js/off.js';
 import * as B from '../js/backup.js';
+import { GRAFICHE } from '../js/temi.js';
 import * as D from '../js/disegni.js';
 import { ALIMENTI } from '../js/alimenti.js';
 
@@ -179,6 +180,11 @@ test('disegni: ogni esercizio della scheda ha il suo, con testo alternativo e zo
   const alt = D.conDisegno.map((x) => D.disegno(x).alt); assert.ok(alt.every((a) => a.length > 40 && a.endsWith('.'))); assert.equal(new Set(alt).size, 28);
   for (const x of D.conDisegno) { const [a, b, c, d] = D.disegno(x).zona; assert.ok(a >= (x === 'crunch-plank' ? 0 : 250) && b >= 0 && c > a && d > b && c <= 600 && d <= 600, x); }
   eq(D.disegno('push-down-corda'), D.disegno('push-down')); for (const x of ['leg-press', 'constructor', 'abc123']) assert.equal(D.disegno(x), null);
+});
+test('grafiche: ogni palette definisce le stesse variabili e ha il suo sfondo', () => {
+  const css = readFileSync(new URL('../css/temi.css', import.meta.url), 'utf8'), blocco = (k) => css.split(`\n[data-grafica=${k}]{`)[1].split('}')[0], nomi = (t) => [...t.matchAll(/--([\w-]+):/g)].map((m) => m[1]).filter((x) => !['sa', 'stato'].includes(x)).sort();
+  const altre = GRAFICHE.map(([k]) => k).slice(1); assert.equal(altre.length, 6);
+  for (const k of altre) { eq(nomi(blocco(k)), nomi(blocco('laguna')), k); assert.ok(existsSync(new URL(`../grafica/${k}.webp`, import.meta.url)), k); }
 });
 test('backup: foto facoltative', () => {
   const vuoti = { kv: [], sedute: [], cardio: [], diario: [], misure: [], alimenti: [], pasti: [] }, dati = Uint8Array.from({ length: 70000 }, (_, i) => i % 256).buffer, f = { id: 'hammer', tipo: 'image/jpeg', dati };

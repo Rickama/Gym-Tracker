@@ -1,14 +1,15 @@
 // Service worker: mette in cache solo i file dell'app.
 // A ogni pubblicazione va cambiata VERSIONE, altrimenti gli iPhone già installati non si aggiornano.
-const VERSIONE = '2026.12.5';
+const VERSIONE = '2026.12.6';
 const CACHE = 'gym-tracker-app-' + VERSIONE;
 const FILE = [
-  './', 'index.html', 'manifest.webmanifest', 'app/css/app.css',
-  'app/js/alimenti.js', 'app/js/app.js', 'app/js/backup.js', 'app/js/cardio.js', 'app/js/condividi.js', 'app/js/db.js', 'app/js/disegni.js', 'app/js/effetti.js', 'app/js/muscoli.js', 'app/js/grafici.js', 'app/js/icone.js',
-  'app/js/importa.js', 'app/js/nutrizione.js', 'app/js/off.js', 'app/js/pdf.js', 'app/js/piano.js', 'app/js/progressione.js', 'app/js/scheda.js', 'app/js/stato.js', 'app/js/ui.js', 'app/js/util.js',
+  './', 'index.html', 'manifest.webmanifest', 'app/css/app.css', 'app/css/temi.css',
+  'app/js/alimenti.js', 'app/js/app.js', 'app/js/avvio.js', 'app/js/backup.js', 'app/js/cardio.js', 'app/js/condividi.js', 'app/js/db.js', 'app/js/disegni.js', 'app/js/effetti.js', 'app/js/muscoli.js', 'app/js/grafici.js', 'app/js/icone.js',
+  'app/js/importa.js', 'app/js/nutrizione.js', 'app/js/off.js', 'app/js/pdf.js', 'app/js/piano.js', 'app/js/progressione.js', 'app/js/scheda.js', 'app/js/stato.js', 'app/js/temi.js', 'app/js/ui.js', 'app/js/util.js',
   'app/js/viste/allenamento.js', 'app/js/viste/cardio.js', 'app/js/viste/cibo.js', 'app/js/viste/esercizio.js', 'app/js/viste/impostazioni.js', 'app/js/viste/oggi.js', 'app/js/viste/progressi.js',
   'app/librerie/jspdf.umd.min.js', 'app/librerie/zxing.min.js',
   'app/grafica/dela.woff2', 'app/grafica/sfondo.webp', 'app/grafica/texture.webp',
+  'app/grafica/grana.webp', 'app/grafica/laguna.webp', 'app/grafica/tramonto.webp', 'app/grafica/onda.webp', 'app/grafica/fiamma.webp', 'app/grafica/porcellana.webp', 'app/grafica/magma.webp',
   'app/esercizi/abdominal-machine.svg', 'app/esercizi/affondi.svg', 'app/esercizi/alzate-frontali.svg', 'app/esercizi/alzate-laterali.svg',
   'app/esercizi/calf-machine.svg', 'app/esercizi/chest-press.svg', 'app/esercizi/croci-inverse.svg', 'app/esercizi/croci-manubri.svg',
   'app/esercizi/crunch-plank.svg', 'app/esercizi/curl-ez.svg', 'app/esercizi/curl-inclinata.svg', 'app/esercizi/curl-inverso-ez.svg',
