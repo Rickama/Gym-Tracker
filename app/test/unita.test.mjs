@@ -110,6 +110,16 @@ test('minorenni, IMC e peso obiettivo', () => {
   assert.equal(N.calcola({ ...M, peso: 110 }).proteine, Math.round(81 * 1.8)); assert.equal(N.calcola({ ...M, peso: 110 }).grassi, 65);
   assert.equal(N.calcola({ ...M, pesoObiettivo: 80 }).deficit, 0); assert.equal(N.etaOggi({ eta: 30, etaAl: '2026-05-10' }, '2028-05-09'), 31);
 });
+test('misure da fare oggi: 4 pesate a settimana, girovita ogni 7 giorni, circonferenze ogni 28', () => {
+  const g = '2026-05-31', m = (n, v) => ({ giorno: U.piuGiorni(g, -n), ...v }), f = (...l) => N.misureDovute(l, g).join();
+  assert.equal(f(), 'peso,girovita,circonferenze');
+  const vita = m(6, { girovita: 90 }), circ = m(27, { torace: 100 }), pesi = (...n) => n.map((x) => m(x, { peso: 80 }));
+  assert.equal(f(vita, circ, ...pesi(1, 2, 3)), 'peso'); assert.equal(f(vita, circ, ...pesi(1, 2, 3, 6)), ''); assert.equal(f(vita, circ, ...pesi(1, 2, 3, 7)), 'peso');
+  assert.equal(f(vita, circ, ...pesi(0)), '', 'già pesato oggi');
+  assert.equal(f(m(7, { girovita: 90 }), circ, ...pesi(0)), 'girovita'); assert.equal(f(vita, m(28, { braccio: 34 }), ...pesi(0)), 'circonferenze');
+  // Seguendo il promemoria, da regime ci sono sempre 4 pesate in ogni finestra di 7 giorni.
+  const reg = []; for (let i = 0; i < 40; i++) { const o = U.piuGiorni(g, i); if (N.misureDovute(reg, o).includes('peso')) reg.push({ giorno: o, peso: 80 }); if (i > 3) assert.ok(reg.filter((x) => x.giorno > U.piuGiorni(o, -7)).length === 4, `giorno ${i}`); }
+});
 test('adeguamento', () => {
   const oggi = '2026-06-14', piano = { deficit: 300, kcal: 2100, minimo: 1700 }, g = (n) => U.piuGiorni(oggi, -n);
   const pesi = (a, b, n = 4) => [...Array(n)].flatMap((_, i) => [{ giorno: g(13 - i), peso: a }, { giorno: g(6 - i), peso: b }]);

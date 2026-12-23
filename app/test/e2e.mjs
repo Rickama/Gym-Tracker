@@ -197,8 +197,26 @@ prova('Oggi: icone dei gruppi della seduta, allineate, e dissolvenza solo a pagi
       assert.equal(r.gruppi, attesi[t]); assert.deepEqual([r.sopra, r.lati, r.quadre], [1, 1, true], 'icone in fila e uguali'); assert.ok(r.sinistra < 1 && r.destra > -1, 'allineate al pulsante'); assert.ok(r.lettera >= -15, `${t}: lettera sotto le icone (${r.lettera})`); assert.doesNotMatch(r.testo, /correre/);
     }
     const sfuma = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sfuma').trim());
-    await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(100); assert.equal(await sfuma(), '0px'); await p.evaluate(() => scrollTo(0, 200)); await p.waitForTimeout(100); assert.equal(await sfuma(), '36px'); await vai(p, 'cibo'); await p.waitForTimeout(100); assert.equal(await sfuma(), '0px', 'nulla di velato in cima'); await a.fine();
+    await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(100); assert.equal(await sfuma(), '0px'); await vai(p, 'progressi'); await p.evaluate(() => scrollTo(0, 200)); await p.waitForTimeout(100); assert.equal(await sfuma(), '48px'); await vai(p, 'cibo'); await p.waitForTimeout(100); assert.equal(await sfuma(), '0px', 'nulla di velato in cima'); await a.fine();
   }
+});
+prova('Oggi: promemoria delle misure solo quando servono, la X lo nasconde per oggi', async () => {
+  const a = await ambiente(), p = await a.apri(); await primoAvvio(p); const r = p.locator('.promemoria');
+  assert.match(await r.innerText(), /Da misurare oggi\s+Circonferenze$/, 'peso e girovita già inseriti al primo avvio');
+  await r.locator('[data-az=promemoriaVia]').click(); assert.equal(await r.count(), 0); await p.reload(); await p.waitForSelector('text=Prossima seduta'); assert.equal(await r.count(), 0, 'resta nascosto per oggi');
+  await p.evaluate(async () => { const { S, salvaKv } = await import('./app/js/stato.js'), U = await import('./app/js/util.js'); await salvaKv('promemoria', U.piuGiorni(U.giorno(), -1)); (await import('./app/js/ui.js')).disegna(); });
+  await r.locator('[data-az=misure]').click(); await p.fill('[name=torace]', '100'); await p.locator('#foglio .primario').click(); assert.equal(await r.count(), 0, 'sparisce dopo la misura');
+  await a.fine();
+});
+prova('testata: nessuna linea tra titolo e contenuti', async () => {
+  const a = await ambiente(), p = await a.apri(); await primoAvvio(p);
+  for (const v of ['oggi', 'allenamento', 'cibo', 'progressi', 'impostazioni']) { await vai(p, v); await fermaEffetti(p);
+    // Luminosità media di ogni riga ai lati delle schede: il salto tra righe vicine non deve vedersi.
+    await p.evaluate(() => { document.querySelector('#vista').style.visibility = 'hidden'; }); const png = (await p.screenshot()).toString('base64'); await p.evaluate(() => { document.querySelector('#vista').style.visibility = ''; });
+    const salto = await p.evaluate(async (png) => { const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode(); const k = document.createElement('canvas'); k.width = im.width; k.height = im.height; const g = k.getContext('2d'); g.drawImage(im, 0, 0); const righe = []; for (let y = 56; y < 110; y++) { const d = g.getImageData(0, y, im.width, 1).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; righe.push(s / (d.length / 4) / 3); }
+      let m = 0; for (let i = 3; i + 3 <= righe.length; i++) { const q = (a) => (righe[a] + righe[a + 1] + righe[a + 2]) / 3; m = Math.max(m, Math.abs(q(i) - q(i - 3))); } return m; }, png);
+    console.log('  salto', v, salto.toFixed(2)); assert.ok(salto < 4, `${v}: salto di luminosità ${salto.toFixed(1)}`); }
+  await a.fine();
 });
 prova('due campi attivati nello stesso istante: il cursore resta sul secondo', async () => {
   const a = await ambiente(), p = await a.apri(); await p.waitForSelector('[name=eta]');
@@ -214,7 +232,10 @@ prova('backup: esporta, cancella, importa; un file errato non modifica nulla', a
   // cancella tutto, come dopo aver rimosso l'app
   await p.evaluate(async () => { const { apri, ARCHIVI } = await import('./app/js/db.js'); const d = await apri(); await d.sostituisciTutto(Object.fromEntries(Object.keys(ARCHIVI).map((n) => [n, []]))); d.db.close(); });
   assert.equal((await leggiDb(p)).sedute.length, 0); await p.goto(a.srv.url); await p.reload(); await p.waitForSelector('text=Benvenuto');
-  await scegli(file); assert.match(await p.locator('#foglio').innerText(), new RegExp(`Sedute\\s+${prima.sedute.length}`)); await p.locator('[data-az=importaOra]').click(); await p.locator('#conferma button[value=no]').click(); assert.equal((await leggiDb(p)).sedute.length, 0, 'annullare non importa');
+  await scegli(file); assert.match(await p.locator('#foglio').innerText(), new RegExp(`Sedute\\s+${prima.sedute.length}`)); await p.locator('[data-az=importaOra]').click();
+  const pulsanti = () => p.evaluate(() => [...document.querySelectorAll('#conferma button')].map((e) => { const z = document.createRange(); z.selectNodeContents(e.lastChild); return [z.getClientRects().length, e.getBoundingClientRect().right <= document.querySelector('#conferma').getBoundingClientRect().right - 20]; }));
+  for (const w of [390, 375, 320]) { await p.setViewportSize({ width: w, height: 667 }); assert.deepEqual(await pulsanti(), [[1, true], [1, true]], `testo dei pulsanti su una riga a ${w}`); }
+  await p.setViewportSize({ width: 390, height: 844 }); await fermaEffetti(p); await p.screenshot({ path: join(cart, 'sostituisci.png') }); await p.locator('#conferma button[value=no]').click(); assert.equal((await leggiDb(p)).sedute.length, 0, 'annullare non importa');
   await p.locator('[data-az=importaOra]').click(); await p.locator('#conferma button[value=si]').click(); await p.waitForSelector('text=Backup importato');
   assert.deepEqual(await leggiDb(p), prima); await p.reload(); await p.waitForSelector('h1'); assert.deepEqual(await leggiDb(p), prima);
   await a.fine();
@@ -330,6 +351,8 @@ for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) pro
         if (/INPUT|SELECT|TEXTAREA/.test(e.tagName) && parseFloat(getComputedStyle(e).fontSize) < 16) r.push(`${chi} testo del campo sotto 16 px`);
       } return r; }, nome)));
     problemi.push(...(await accostamenti(p, nome)), ...(await contrasti(p, nome)));
+    const [y, sf] = await p.evaluate(async () => { await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return [scrollY, parseFloat(document.documentElement.style.getPropertyValue('--sfuma')) || 0]; });
+    if (sf !== Math.round(Math.min(48, y))) problemi.push(`${nome}: dissolvenza ${sf} con pagina a ${y}`);
     await p.screenshot({ path: join(cart, `${dim}-${String(++n).padStart(2, '0')}-${nome}.png`), fullPage: !(await p.locator('#foglio[open]').count()) });
   };
   const chiudi = () => p.locator('#foglio header [data-az=chiudi]').click();

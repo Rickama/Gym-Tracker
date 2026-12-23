@@ -55,7 +55,7 @@ export const ridisegnaFoglio = () => foglio && disegnaFoglio();
 export function chiudiFoglio() { const d = $('#foglio'); if (d.open) d.close(); }
 export function conferma(titolo, testo, etichetta, pericolo = false) {
   const d = $('#conferma');
-  d.innerHTML = html`<h2>${titolo}</h2><p>${testo}</p><div class="due"><button value="no" class="btn">Annulla</button><button value="si" class="btn ${pericolo ? 'pericolo' : 'primario'}">${pericolo ? icona('cestino') : ''}${etichetta}</button></div>`;
+  d.innerHTML = html`<h2>${titolo}</h2><p>${testo}</p><div class="scelte"><button value="no" class="btn">Annulla</button><button value="si" class="btn ${pericolo ? 'pericolo' : 'primario'}">${pericolo ? icona('cestino') : ''}${etichetta}</button></div>`;
   d.showModal();
   return new Promise((ok) => {
     d.onclick = (e) => { const b = e.target.closest('button'); if (b) d.close(b.value); };
@@ -90,7 +90,8 @@ export function collegaEventi() {
   // Alla selezione di un numero basta scriverne un altro per sostituirlo.
   // I contenuti si dissolvono sotto la testata, in proporzione a quanto si è scorso: a pagina ferma nulla è velato.
   let velo = 0;
-  addEventListener('scroll', () => { const v = Math.round(Math.min(36, Math.max(0, scrollY))); if (v !== velo) document.documentElement.style.setProperty('--sfuma', `${velo = v}px`); }, { passive: true });
+  const sfuma = () => { const v = Math.round(Math.min(48, Math.max(0, scrollY))); if (v !== velo) document.documentElement.style.setProperty('--sfuma', `${velo = v}px`); };
+  addEventListener('scroll', sfuma, { passive: true }); document.addEventListener('disegnato', sfuma);
   document.addEventListener('focusin', (e) => { if (e.target.matches('input[inputmode]')) setTimeout(() => { if (document.activeElement !== e.target) return; try { e.target.select(); } catch { /* campo non selezionabile */ } }); });
   const d = $('#foglio');
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
