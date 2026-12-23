@@ -1,6 +1,7 @@
 // Navigazione, eventi delegati, fogli, conferme e messaggi.
 import { html, leggiNumero, fidato, proteggi } from './util.js';
 import { icona } from './icone.js';
+import { fotografa, riempi } from './effetti.js';
 
 export const azioni = {}, campi = {}, viste = {};
 const $ = (s, r = document) => r.querySelector(s);
@@ -23,13 +24,14 @@ export function vai(dove, sostituisci = false) {
 }
 const TAB = { oggi: 'oggi', allenamento: 'allenamento', seduta: 'allenamento', storico: 'allenamento', scheda: 'allenamento', archivio: 'allenamento', cardio: 'allenamento', cibo: 'cibo', progressi: 'progressi' };
 export function disegna(inizio = false) {
-  const { vista, par } = rotta(), y = scrollY, v = viste[vista](...par);
+  const { vista, par } = rotta(), y = scrollY, prima = inizio ? null : fotografa(), v = viste[vista](...par);
   if (!v) return;
   document.body.classList.toggle('senza-barra', !!v.senzaBarra);
   $('#testata').innerHTML = html`${v.indietro ? html`<button class="tondo" data-az="vai" data-a="${v.indietro}" aria-label="Indietro">${icona('sinistra')}</button>` : ''}<h1>${v.titolo}</h1>${v.destra || ''}${v.senzaBarra || vista === 'impostazioni' ? '' : html`<button class="tondo" data-az="vai" data-a="impostazioni" aria-label="Impostazioni">${icona('impostazioni')}</button>`}`;
-  $('#vista').innerHTML = v.corpo;
+  document.body.dataset.vista = vista; document.body.dataset.tipo = v.tipo || '';
+  $('#vista').classList.toggle('entra', inizio); $('#vista').innerHTML = v.corpo;
   for (const b of document.querySelectorAll('#barra button')) { const si = TAB[vista] === b.dataset.a; b.classList.toggle('attivo', si); if (si) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
-  scrollTo(0, inizio ? 0 : y);
+  scrollTo(0, inizio ? 0 : y); riempi(prima);
   document.dispatchEvent(new Event('disegnato'));
 }
 /** Ridisegna sia la vista sia il foglio aperto. */
@@ -86,7 +88,7 @@ export function collegaEventi() {
   document.addEventListener('input', campo); document.addEventListener('change', campo);
   document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target.dataset.invio; if (f) azioni[f](e.target, e.target.dataset, e); });
   // Alla selezione di un numero basta scriverne un altro per sostituirlo.
-  document.addEventListener('focusin', (e) => { if (e.target.matches('input[inputmode]')) setTimeout(() => { try { e.target.select(); } catch { /* campo non selezionabile */ } }); });
+  document.addEventListener('focusin', (e) => { if (e.target.matches('input[inputmode]')) setTimeout(() => { if (document.activeElement !== e.target) return; try { e.target.select(); } catch { /* campo non selezionabile */ } }); });
   const d = $('#foglio');
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   d.addEventListener('close', () => { const f = foglio; foglio = null; d.innerHTML = ''; f?.chiusura?.(); });
