@@ -9,6 +9,7 @@ import * as N from '../js/nutrizione.js';
 import * as C from '../js/cardio.js';
 import * as O from '../js/off.js';
 import * as B from '../js/backup.js';
+import { ALIMENTI } from '../js/alimenti.js';
 
 const eq = assert.deepEqual;
 const scheda = S.schedaIniziale();
@@ -143,6 +144,17 @@ test('Open Food Facts: conversione, valori mancanti, niente pesce', () => {
   eq([a.kcal, a.p, a.g, a.c, a.mancanti], [100, 5.3, 0, null, ['carboidrati']]);
   assert.ok(O.ePesce('Tonno al naturale') && O.ePesce('Filetti di merluzzo') && !O.ePesce('Pesca sciroppata') && !O.ePesce('Polpa di pomodoro'));
 });
+test('archivio alimenti: fonti, coerenza, crudo e cotto, niente pesce', () => {
+  assert.ok(ALIMENTI.length >= 140 && ALIMENTI.length <= 170); assert.equal(new Set(ALIMENTI.map((a) => a.id)).size, ALIMENTI.length);
+  for (const a of ALIMENTI) {
+    assert.match(a.fonte, /^(CREA|USDA) \d{6}$/, a.id); assert.ok(!O.ePesce(a.nome), a.nome); assert.ok([a.kcal, a.p, a.c, a.g].every((x) => x >= 0) && a.p + a.c + a.g <= 111, a.id);
+    const stima = 4 * a.p + 3.75 * a.c + 9 * a.g + 2 * (a.f || 0); if (!/vino|birra/.test(a.id)) assert.ok(Math.abs(stima - a.kcal) <= Math.max(12, a.kcal * 0.1), `${a.id} ${a.kcal} ${stima}`);
+    assert.ok(a.porz.length === 3 && a.porz[0] < a.porz[1] && a.porz[1] < a.porz[2], a.id);
+    if (['Legumi', 'Carne'].includes(a.cat) && a.id !== 'tofu') assert.ok(a.stato, a.id);
+  }
+  for (const x of ['pasta', 'riso', 'ceci', 'lenticchie', 'pollo-petto', 'macinato']) assert.ok(ALIMENTI.some((a) => a.id === x + '-crudo') && ALIMENTI.some((a) => a.id === x + '-cotto'), x);
+  for (const x of ['noci', 'semi-lino', 'semi-chia', 'olio-oliva']) assert.ok(ALIMENTI.some((a) => a.id === x));
+});
 test('backup: rifiuta i file errati', () => {
   const vuoti = { kv: [], sedute: [], cardio: [], diario: [], misure: [], alimenti: [], pasti: [] };
   for (const s of ['', '{', '[]', '{"app":"altro"}', JSON.stringify({ app: 'gym-tracker', schema: 99, dati: vuoti }), JSON.stringify({ app: 'gym-tracker', schema: 1, dati: { ...vuoti, sedute: undefined } }),
@@ -152,7 +164,7 @@ test('backup: rifiuta i file errati', () => {
 test('service worker: elenco completo dei file, senza widget né vecchio tracker', { skip: !existsSync(new URL('../../sw.js', import.meta.url)) }, () => {
   const radice = new URL('../../', import.meta.url), sw = readFileSync(new URL('sw.js', radice), 'utf8');
   const elenco = eval(/const FILE = (\[[\s\S]*?\]);/.exec(sw)[1]);
-  const attesi = readdirSync(new URL('app/', radice), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => 'app/' + (f.parentPath + '/' + f.name).split('/app/').pop()).filter((f) => !/^app\/(test\/|FONTI|librerie\/LICENZA)/.test(f));
+  const attesi = readdirSync(new URL('app/', radice), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => 'app/' + (f.parentPath + '/' + f.name).split('/app/').pop()).filter((f) => !/^app\/+(test\/|FONTI|librerie\/LICENZA)/.test(f));
   eq([...elenco].sort(), ['./', 'index.html', 'manifest.webmanifest', ...attesi].sort());
   assert.ok(elenco.every((f) => !/widget|v6/.test(f)));
 });

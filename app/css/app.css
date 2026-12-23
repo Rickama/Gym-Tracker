@@ -40,6 +40,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 input[type=date],input[type=datetime-local]{text-align:left;display:block}input::-webkit-date-and-time-value{text-align:left}
 .opzione{display:flex;align-items:center;gap:12px;min-height:48px}
 .segmenti{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;background:var(--rialzo);border-radius:12px;padding:3px}.segmenti button{min-height:44px;border-radius:9px;text-align:center;font-size:15px;font-weight:500;color:var(--testo2);padding:4px;line-height:1.2}
+.a-coppie .segmenti{grid-auto-flow:row;grid-template-columns:1fr 1fr}
 .segmenti [aria-pressed=true]{background:var(--testo);color:#1F1E1D;font-weight:650}
 .a-capo{display:flex;flex-wrap:wrap;gap:8px}.chip{min-height:44px;padding:8px 14px;border-radius:12px;background:var(--rialzo);border:1px solid transparent;font-size:15px;font-weight:500}.chip[aria-pressed=true]{border-color:var(--testo);font-weight:650}
 .avviso{display:flex;gap:10px;font-size:15px;line-height:1.4;background:var(--rialzo);border-radius:12px;padding:12px}.avviso .ico{width:20px;height:20px;color:var(--accento);margin-top:1px}.avviso.stop .ico{color:var(--errore)}.avviso>div{flex:1;min-width:0}

@@ -15,12 +15,12 @@ const MISURE = [['cucchiaio', 'cucchiai', 15], ['cucchiaino', 'cucchiaini', 5], 
 let g = giorno(), pasto = 'colazione', scheda = 'cerca', testo = '', online = null, cercando = false, q = null;
 
 const trova = (id) => ALIMENTI.find((a) => a.id === id) || S.alimenti.find((a) => a.id === id);
-const nomeCompleto = (a) => `${a.nome}${a.stato ? `, ${a.stato}` : ''}`;
+const nomeCompleto = (a) => `${a.nome}${a.stato ? ` · ${a.stato}` : ''}`;
 const kcal = (n) => (n === null || n === undefined ? 'kcal non indicate' : `${num(n, 0)} kcal`);
 
 viste.cibo = () => {
   const p = piano(), voci = vociDi(g), t = totali(voci), completo = S.kv.completi.includes(g), ieri = vociDi(piuGiorni(g, -1)), incompleti = voci.filter((v) => v.kcal === null).length;
-  const semi = S.diario.some((v) => v.giorno > piuGiorni(g, -7) && v.giorno <= g && /noci|lino|chia/i.test(v.nome));
+  const semi = S.diario.some((v) => v.giorno > piuGiorni(g, -7) && v.giorno <= g && /\b(noci|lino|chia)\b/i.test(v.nome));
   return { titolo: 'Cibo', corpo: html`
     <div class="capo" style="margin:-4px -8px 0"><button class="tondo" style="flex:none" data-az="ciboGiorno" data-v="-1" aria-label="Giorno precedente">${icona('sinistra')}</button><h2 style="text-align:center;flex:1">${dataRelativa(g)}</h2><button class="tondo" data-az="ciboGiorno" data-v="1" aria-label="Giorno successivo">${icona('destra')}</button></div>
     <section class="scheda"><div class="valori">${resta(p.kcal, t.kcal, 'kcal', 'kcal')}${resta(p.proteine, t.p, 'g di proteine', 'g', 't2')}</div>
@@ -127,7 +127,7 @@ function foglioQuantita() {
     ${q.modo === 'porzione' ? segmenti('taglia', p.map((x, i) => [i, html`${['Piccola', 'Media', 'Grande'][i]}<br><small style="color:inherit">${num(x, 0)} g</small>`]), q.taglia, 'Porzione')
       : q.modo === 'unita' ? html`<div class="a-capo">${u.map((x, i) => html`<button class="chip" data-az="qualeUnita" data-v="${i}" aria-pressed="${String(i === q.un)}">${x[1]}</button>`)}</div><div class="due" style="grid-template-columns:52px 1fr 52px"><button class="btn" data-az="quante" data-v="-1" aria-label="Meno">${icona('meno')}</button><input inputmode="decimal" style="text-align:center" data-campo="quante" value="${perCampo(q.quante)}" aria-label="Quanti ${u[q.un][1]}"><button class="btn" data-az="quante" data-v="1" aria-label="Più">${icona('piu')}</button></div>`
       : campoTesto('grammi', 'Peso', perCampo(q.grammi), { unita: 'g', campo: 'grammi' })}
-    ${chiediOlio() ? html`<div class="campo"><span style="color:var(--testo);font-weight:600">Olio o condimenti?</span>${segmenti('olio', CONDIMENTI, q.olio ?? '', 'Olio o condimenti')}</div>` : ''}
+    ${chiediOlio() ? html`<div class="campo a-coppie"><span style="color:var(--testo);font-weight:600">Olio o condimenti?</span>${segmenti('olio', CONDIMENTI, q.olio ?? '', 'Olio o condimenti')}</div>` : ''}
     <div id="stima" aria-live="polite">${stima()}</div><p class="errore-testo" id="errore" role="alert"></p>
     <button class="btn primario" data-az="salvaQta">${q.voce ? 'Salva' : `Aggiungi a ${PASTI[pasto].toLowerCase()}`}</button>
     ${a.personale ? html`<button class="btn" data-az="modificaCibo">${icona('modifica')}Modifica alimento</button>` : ''}`;

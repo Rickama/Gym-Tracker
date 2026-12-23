@@ -125,8 +125,10 @@ prova('senza rete: si apre e registra una seduta; widget e vecchio tracker non i
   await p.reload(); await p.waitForSelector('text=Prossima seduta'); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
   const chiavi = await p.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname)))).flat()); assert.ok(chiavi.length > 30 && chiavi.every((k) => !/widget|v6/.test(k)));
   a.srv.stato.richieste.length = 0; await p.evaluate(() => Promise.all(['gym-tracker-v6.html', 'widget/', 'app/js/app.js'].map((u) => fetch(u)))); const r = a.srv.stato.richieste; assert.ok(r.some((x) => x.endsWith('v6.html')) && r.some((x) => x.endsWith('widget/')) && !r.some((x) => x.endsWith('app.js')), String(r));
-  await p.close(); a.srv.chiudi(); if (motore === 'chromium') await a.ctx.setOffline(true);
-  p = await a.apri(); await p.waitForSelector('text=Prossima seduta'); await p.getByRole('button', { name: 'Inizia', exact: true }).click(); await svolgi(p, '30', 10); await termina(p); assert.equal((await leggiDb(p)).sedute.length, 1);
+  await p.close(); a.srv.chiudi();
+  // Il server è spento. WebKit di Playwright non apre pagine in modalità offline, quindi lì si attiva subito dopo l'apertura.
+  if (motore !== 'webkit') await a.ctx.setOffline(true);
+  p = await a.apri(); await a.ctx.setOffline(true); await p.waitForSelector('text=Prossima seduta'); await p.getByRole('button', { name: 'Inizia', exact: true }).click(); await svolgi(p, '30', 10); await termina(p); assert.equal((await leggiDb(p)).sedute.length, 1);
   await p.locator('#foglio [data-az=chiudi]').first().click(); await vai(p, 'cibo'); await p.locator('[data-az=aggiungi]').first().click(); await p.fill('[name=q]', 'biscotti xyz'); await p.locator('#risultati [data-az=cercaOnline]').click(); await p.waitForSelector('text=non è raggiungibile'); await p.waitForSelector('text=Inserisci a mano');
   await a.fine();
 });
@@ -141,7 +143,8 @@ prova('aggiornamento: avviso, mai durante un allenamento', async () => {
 });
 
 prova('cibo: tre modi, condimenti, preferiti, pasti, copia, codice a barre e valori mancanti', async () => {
-  const a = await ambiente(), p = await a.apri(); await primoAvvio(p); await vai(p, 'cibo');
+  // In WebKit le richieste che passano dal service worker non si possono simulare: qui resta spento.
+  const a = await ambiente(undefined, { serviceWorkers: 'block' }), p = await a.apri(); await primoAvvio(p); await vai(p, 'cibo');
   const cerca = async (t, id) => { await p.locator('[data-az=aggiungi][data-pasto=pranzo]').click(); await p.fill('[name=q]', t); await p.locator(`#risultati [data-az=scegliCibo][data-id="${id}"]`).click(); };
   await p.locator('[data-az=aggiungi][data-pasto=pranzo]').click(); await p.fill('[name=q]', 'pasta'); const t = await p.locator('#risultati').innerText(); assert.match(t, /cotto/); assert.match(t, /crudo/); await p.fill('[name=q]', 'tonno'); assert.match(await p.locator('#risultati').innerText(), /Nessun alimento comune/); await p.locator('#foglio [data-az=chiudi]').first().click();
   await cerca('pasta', 'pasta-crudo'); await p.locator('[data-az=salvaQta]').click(); assert.match(await p.locator('#errore').innerText(), /olio o condimenti/); await p.locator('[data-az=olio][data-v="10"]').click(); await p.locator('[data-az=salvaQta]').click();
@@ -174,6 +177,28 @@ async function riempi(p) {
     await Promise.all([salva('sedute', ...sed), salva('cardio', ...car), salva('diario', ...dia), salva('misure', ...mis), salvaKv('completi', dia.map((v) => v.giorno)), salvaKv('obiettivi', { ...S.kv.obiettivi, dal: U.piuGiorni(g, -20) }), salvaKv('cicloInizio', U.piuGiorni(g, -57))]);
   });
 }
+prova('fotocamera simulata: legge il codice a barre, si spegne, permesso negato', async () => {
+  const a = await ambiente(undefined, { serviceWorkers: 'block' }), CODICE = '8000000000002';
+  // Al posto della fotocamera un canvas con un EAN-13 disegnato secondo la norma, un po' inclinato e sfocato.
+  await a.ctx.addInitScript((codice) => {
+    const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'], nega = (s) => s.replace(/./g, (c) => 1 - c), P = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'][codice[0]];
+    const sx = [...codice.slice(1, 7)].map((c, i) => (P[i] === 'L' ? L[c] : [...nega(L[c])].reverse().join(''))).join(''), barre = `101${sx}01010${[...codice.slice(7)].map((c) => nega(L[c])).join('')}101`;
+    const getUserMedia = async () => {
+      if (window.negata) throw new DOMException('no', 'NotAllowedError');
+      const k = document.createElement('canvas'), x = k.getContext('2d'); k.width = 1280; k.height = 720;
+      const disegna = () => { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#665'; x.fillRect(0, 0, 1280, 720); x.translate(640, 360); x.rotate(0.12); x.fillStyle = '#eee'; x.fillRect(-340, -150, 680, 300); x.fillStyle = '#222'; [...barre].forEach((b, i) => { if (b === '1') x.fillRect(-285 + i * 6, -110, 6, 220); }); };
+      disegna(); setInterval(disegna, 60); window.flusso = k.captureStream(20); return window.flusso;
+    };
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia, enumerateDevices: async () => [] }, configurable: true });
+  }, CODICE);
+  let chiesto = ''; await a.ctx.unroute(OFF); await a.ctx.route(OFF, (r) => { chiesto = r.request().url(); return r.fulfill({ json: { product: { code: CODICE, product_name: 'Prodotto di prova', nutriments: { 'energy-kcal_100g': 100, proteins_100g: 5 } } }, headers: { 'access-control-allow-origin': '*' } }); });
+  const p = await a.apri(); await primoAvvio(p); await vai(p, 'cibo');
+  const scansiona = async () => { await p.locator('[data-az=aggiungi]').first().click(); await p.locator('[data-az=scansiona]').click(); };
+  await scansiona(); await p.waitForSelector('#foglio >> text=Prodotto di prova'); assert.match(chiesto, new RegExp(CODICE));
+  const spenta = () => p.evaluate(() => window.flusso.getTracks().every((t) => t.readyState === 'ended')); assert.equal(await spenta(), true, 'fotocamera spenta dopo la lettura');
+  await p.keyboard.press('Escape'); await p.evaluate(() => { window.negata = true; }); await scansiona(); await p.waitForSelector('text=Permesso alla fotocamera negato'); await a.fine();
+});
+
 for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) prova(`schermate ${vp.width} × ${vp.height}: niente scorrimento orizzontale, testo tagliato o comandi piccoli`, async () => {
   const a = await ambiente(vp), p = await a.apri(), dim = `${vp.width}`; let n = 0; const problemi = [];
   const foto = async (nome) => {
@@ -184,6 +209,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) pro
       for (const e of zona.querySelectorAll('button,h1,h2,h3,b,small,p,td,th,label,span,input,select')) {
         const q = e.getBoundingClientRect(), chi = `${nome}: ${e.tagName} "${(e.textContent || e.name || '').trim().slice(0, 40)}"`; if (!q.width || !e.checkVisibility() || e.closest('.nascosto')) continue;
         if (q.right > innerWidth + 1 || q.left < -1) r.push(`${chi} fuori dallo schermo`);
+        for (const nodo of e.childNodes) if (nodo.nodeType === 3 && e.clientHeight) for (const m of nodo.data.matchAll(/\p{L}{3,}/gu)) { const z = document.createRange(); z.setStart(nodo, m.index); z.setEnd(nodo, m.index + m[0].length); if (new Set([...z.getClientRects()].map((x) => Math.round(x.top))).size > 1) r.push(`${chi} parola spezzata: ${m[0]}`); }
         if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline' && e.tagName !== 'INPUT') r.push(`${chi} tagliato ${e.scrollWidth}>${e.clientWidth}`);
         if (e.tagName === 'BUTTON' && (q.height < 43.5 || q.width < 43.5)) r.push(`${chi} piccolo ${q.width.toFixed(0)}×${q.height.toFixed(0)}`);
         if (e.classList.contains('spunta') && (q.height < 48 || q.width < 48)) r.push(`${chi} spunta piccola`);
