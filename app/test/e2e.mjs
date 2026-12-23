@@ -41,10 +41,46 @@ async function svolgi(p, kg, rip, riserva = '2', da = 0) {
 }
 const termina = async (p) => { await p.getByRole('button', { name: 'Termina allenamento' }).click(); await p.waitForSelector('text=Seduta salvata'); };
 
+/** Porta alla fine le animazioni brevi e attende i numeri. */
+const fermaEffetti = async (p) => {
+  await p.waitForTimeout(60);
+  await p.evaluate(() => { for (const a of document.getAnimations()) if (a.effect.getComputedTiming().iterations !== Infinity) a.finish(); });
+  await p.waitForFunction(() => !document.querySelector('[data-fine],.scoppio'));
+};
+/** Contrasto minimo 4,5:1, misurato sui pixel davvero presenti dietro a ogni testo, scorrendo tutta la pagina. */
+async function contrasti(p, nome) {
+  const r = new Set(), y0 = await p.evaluate(() => scrollY);
+  for (let passo = 0; passo < 6; passo++) {
+    const altro = await p.evaluate((k) => { const f = document.querySelector('#foglio[open] .foglio-corpo, #conferma[open]'), e = f || document.scrollingElement; e.scrollTop = k * innerHeight * 0.7; return k === 0 || e.scrollTop > (k - 1) * innerHeight * 0.7 + 2; }, passo);
+    if (!altro) break;
+    const testi = await p.evaluate(() => {
+      const zona = document.querySelector('#conferma[open]') || document.querySelector('#foglio[open]') || document.body, l = [];
+      const metti = (e, t, q, c) => { if (q.width < 2 || q.top < 0 || q.bottom > innerHeight || q.left < 0) return; const f = e.closest('.foglio-corpo')?.getBoundingClientRect(); if (f && (q.top < f.top || q.bottom > f.bottom)) return; for (const fy of [0.02, 0.5, 0.98]) { const s = document.elementFromPoint(q.left + q.width / 2, q.top + q.height * fy); if (!s || !(s === e || s.contains(e) || e.contains(s)) || s === document.body || s === document.documentElement) return; } for (let x = e; x; x = x.parentElement) if (getComputedStyle(x).opacity < 1) return; const m = c.match(/[\d.]+/g).map(Number); if (m.length < 4 || m[3]) l.push({ t: t.trim().slice(0, 30), c: m.slice(0, 3), q: [q.left, q.top, q.right, q.bottom] }); };
+      const w = document.createTreeWalker(zona, NodeFilter.SHOW_TEXT);
+      for (let n; (n = w.nextNode()); ) { const e = n.parentElement; if (!n.data.trim() || !e.checkVisibility() || e.closest('.nascosto,.eroe .pillola,style,script,noscript,option')) continue; const z = document.createRange(), s = getComputedStyle(e); z.selectNodeContents(n); for (const q of z.getClientRects()) metti(e, n.data, q, e instanceof SVGElement ? s.fill : s.color); }
+      for (const e of zona.querySelectorAll('input:not([type=checkbox]),textarea,select')) { const q = e.getBoundingClientRect(), v = e.value || e.placeholder; if (v) metti(e, v, new DOMRect(q.left + 14, q.top + 14, (q.width - 28) * 0.6, q.height - 28), getComputedStyle(e, e.value ? null : '::placeholder').color); }
+      const st = document.createElement('style'); st.id = 'senza-testo'; st.textContent = '*,::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important;caret-color:transparent!important}svg text{fill:transparent!important}'; document.head.append(st); return l;
+    });
+    const png = (await p.screenshot()).toString('base64');
+    for (const x of await p.evaluate(async ([png, testi]) => {
+      document.querySelector('#senza-testo').remove();
+      const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode(); const k = document.createElement('canvas'), s = im.width / innerWidth; k.width = im.width; k.height = im.height; const g = k.getContext('2d'); g.drawImage(im, 0, 0);
+      const lum = (c) => { const [a, b, d] = c.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * a + 0.7152 * b + 0.0722 * d; }, male = [];
+      for (const { t, c, q } of testi) {
+        const w = Math.max(1, Math.round((q[2] - q[0]) * s)), h = Math.max(1, Math.round((q[3] - q[1]) * s)), d = g.getImageData(Math.round(q[0] * s), Math.round(q[1] * s), w, h).data, lt = lum(c), v = [];
+        // Media di 2 × 2 pixel: è la grana a decidere, non il singolo punto.
+        for (let y = 0; y + 1 < h; y += 2) for (let x = 0; x + 1 < w; x += 2) { const m = [0, 1, 2].map((j) => { const i = (y * w + x) * 4 + j; return (d[i] + d[i + 4] + d[i + w * 4] + d[i + w * 4 + 4]) / 4; }), lf = lum(m); v.push((Math.max(lt, lf) + 0.05) / (Math.min(lt, lf) + 0.05)); }
+        v.sort((a, b) => a - b); const peggio = v[Math.floor(v.length * 0.01)]; if (peggio < 4.5) male.push(`"${t}" contrasto ${peggio.toFixed(2)}`);
+      } return male; }, [png, testi])) r.add(`${nome}: ${x}`);
+  }
+  await p.evaluate((y) => { const f = document.querySelector('#foglio[open] .foglio-corpo'); if (f) f.scrollTop = 0; else scrollTo(0, y); }, y0);
+  return [...r];
+}
 /** Testi coperti da campi o pulsanti, e riquadri visibili sovrapposti o attaccati (meno di 4 px). */
 const accostamenti = (p, nome) => p.evaluate((nome) => {
   const zona = document.querySelector('#foglio[open]') || document.querySelector('#vista'), r = [];
-  const visto = (e) => e.checkVisibility() && !e.closest('.nascosto'), chi = (e) => `${e.tagName.toLowerCase()}${e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : ''} "${(e.textContent || e.placeholder || '').trim().slice(0, 24)}"`;
+  // La grande lettera della scheda principale è un decoro dietro ai testi.
+  const visto = (e) => e.checkVisibility() && !e.closest('.nascosto,.eroe .pillola'), chi = (e) => `${e.tagName.toLowerCase()}${e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : ''} "${(e.textContent || e.placeholder || '').trim().slice(0, 24)}"`;
   // Riquadro visibile: ha uno sfondo o un bordo. I segmenti e le righe di un elenco sono attaccati per scelta.
   const pieno = (e) => { const s = getComputedStyle(e); return s.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(s.backgroundColor) || parseFloat(s.borderTopWidth) + parseFloat(s.borderLeftWidth) > 1; };
   const box = [...zona.querySelectorAll('input,select,textarea,button,.dentro,.avviso,.scheda,.segmenti,.stato,.pillola,.traccia,.vuoto')].filter((e) => visto(e) && !e.parentElement.closest('.segmenti,.dentro') && pieno(e)).map((e) => ({ e, q: e.getBoundingClientRect() }));
@@ -125,6 +161,33 @@ for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) pro
   assert.deepEqual(male, []); await a.fine();
 });
 
+prova('sfondo in movimento: contrasto in ogni posizione, fermo in allenamento', async () => {
+  const a = await ambiente(), p = await a.apri(), male = []; await primoAvvio(p);
+  for (const v of ['oggi', 'allenamento', 'cardio', 'progressi', 'impostazioni']) { await vai(p, v); await fermaEffetti(p);
+    for (const k of [0, 0.25, 0.5, 0.75, 0.999]) { await p.evaluate((k) => { for (const x of document.getAnimations()) if (x.animationName === 'deriva') { x.pause(); x.currentTime = 70000 * k; } }, k); male.push(...(await contrasti(p, `${v} ${k}`))); } }
+  assert.deepEqual(male, []);
+  await p.evaluate(async () => (await import('./app/js/viste/allenamento.js')).iniziaSeduta('B')); await p.waitForSelector('h1:text("Seduta B")');
+  assert.equal(await p.evaluate(() => document.getAnimations().filter((x) => x.animationName === 'deriva').length), 0, 'sfondo fermo'); await a.fine();
+});
+prova('animazioni: solo al cambio di schermata, non bloccano i tocchi, ferme con Riduci movimento', async () => {
+  const a = await ambiente(), p = await a.apri(); await primoAvvio(p);
+  await p.evaluate(async () => (await import('./app/js/viste/allenamento.js')).iniziaSeduta('A')); await p.waitForSelector('text=Termina allenamento');
+  const entra = () => p.evaluate(() => document.getAnimations().filter((x) => x.animationName === 'entra').length); assert.ok(await entra() > 0, 'ingresso al cambio schermata');
+  const e = p.locator('section.es').first(); await e.locator('[data-k=kg]').first().fill('20'); await e.locator('[data-k=kg]').first().blur();
+  for (let i = 0; i < 4; i++) await e.locator('.spunta').nth(i).click();
+  assert.equal(await entra(), 0, 'nessun ingresso sui ridisegni'); assert.equal(await p.locator('.scoppio').count(), 1, 'scoppio a fine esercizio');
+  const lontano = await p.evaluate(() => { const c = (x) => { const q = x.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }, [a, b] = [c(document.querySelector('.scoppio .onda')), c(document.querySelectorAll('section.es .spunta')[3])]; return Math.hypot(a[0] - b[0], a[1] - b[1]); });
+  assert.ok(lontano < 12, `lo scoppio parte dal pulsante (distanza ${lontano})`);
+  await e.locator('[data-az=riserva][data-v="2"]').click({ timeout: 1000 }); await p.waitForSelector('.scoppio', { state: 'detached' });
+  await p.emulateMedia({ reducedMotion: 'reduce' }); await vai(p, 'oggi'); assert.equal(await p.locator('[data-fine]').count(), 0); await vai(p, 'seduta');
+  await svolgi(p, '20', '10', '2', 1); await p.getByRole('button', { name: 'Termina allenamento' }).click(); await p.waitForSelector('text=Seduta salvata');
+  assert.equal(await p.locator('.scoppio').count(), 0); assert.equal(await p.evaluate(() => document.getAnimations().length), 0, 'tutto fermo'); await a.fine();
+});
+prova('due campi attivati nello stesso istante: il cursore resta sul secondo', async () => {
+  const a = await ambiente(), p = await a.apri(); await p.waitForSelector('[name=eta]');
+  const n = await p.evaluate(async () => { let n = 0; document.addEventListener('focusin', () => n++); document.querySelector('[name=eta]').focus(); document.querySelector('[name=altezza]').focus(); await new Promise((r) => setTimeout(r, 300)); return [n, document.activeElement.name]; });
+  assert.deepEqual(n, [2, 'altezza']); await a.fine();
+});
 prova('backup: esporta, cancella, importa; un file errato non modifica nulla', async () => {
   const a = await ambiente(), p = await a.apri(); await primoAvvio(p); await riempi(p); await p.reload(); await p.waitForSelector('h1'); await vai(p, 'impostazioni');
   const sc = p.waitForEvent('download'); await p.locator('[data-az=esporta]').click(); const file = join(cart, 'backup.json'); await (await sc).saveAs(file); await p.waitForSelector('text=Ultimo backup');
@@ -236,20 +299,20 @@ prova('fotocamera simulata: legge il codice a barre, si spegne, permesso negato'
 for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) prova(`schermate ${vp.width} × ${vp.height}: niente scorrimento orizzontale, testo tagliato o comandi piccoli`, async () => {
   const a = await ambiente(vp), p = await a.apri(), dim = `${vp.width}`; let n = 0; const problemi = [];
   const foto = async (nome) => {
-    await p.waitForTimeout(280);
+    await fermaEffetti(p);
     problemi.push(...(await p.evaluate((nome) => {
       const r = [], d = document.documentElement, zona = document.querySelector('#foglio[open]') || document.body; if (d.scrollWidth > innerWidth) r.push(`${nome}: scorrimento orizzontale ${d.scrollWidth}`);
       const f = document.querySelector('#foglio[open] .foglio-corpo'); if (f && f.scrollWidth > f.clientWidth) r.push(`${nome}: foglio troppo largo`);
       for (const e of zona.querySelectorAll('button,h1,h2,h3,b,small,p,td,th,label,span,input,select')) {
         const q = e.getBoundingClientRect(), chi = `${nome}: ${e.tagName} "${(e.textContent || e.name || '').trim().slice(0, 40)}"`; if (!q.width || !e.checkVisibility() || e.closest('.nascosto')) continue;
         if (q.right > innerWidth + 1 || q.left < -1) r.push(`${chi} fuori dallo schermo`);
-        for (const nodo of e.childNodes) if (nodo.nodeType === 3 && e.clientHeight) for (const m of nodo.data.matchAll(/\p{L}{3,}/gu)) { const z = document.createRange(); z.setStart(nodo, m.index); z.setEnd(nodo, m.index + m[0].length); if (new Set([...z.getClientRects()].map((x) => Math.round(x.top))).size > 1) r.push(`${chi} parola spezzata: ${m[0]}`); }
+        for (const nodo of e.childNodes) if (nodo.nodeType === 3 && e.clientHeight) for (const m of nodo.data.matchAll(/\p{L}{3,}|\d[\d.,]+\d/gu)) { const z = document.createRange(); z.setStart(nodo, m.index); z.setEnd(nodo, m.index + m[0].length); if (new Set([...z.getClientRects()].map((x) => Math.round(x.top))).size > 1) r.push(`${chi} parola spezzata: ${m[0]}`); }
         if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline' && e.tagName !== 'INPUT') r.push(`${chi} tagliato ${e.scrollWidth}>${e.clientWidth}`);
         if (e.tagName === 'BUTTON' && (q.height < 43.5 || q.width < 43.5)) r.push(`${chi} piccolo ${q.width.toFixed(0)}×${q.height.toFixed(0)}`);
         if (e.classList.contains('spunta') && (q.height < 48 || q.width < 48)) r.push(`${chi} spunta piccola`);
         if (/INPUT|SELECT|TEXTAREA/.test(e.tagName) && parseFloat(getComputedStyle(e).fontSize) < 16) r.push(`${chi} testo del campo sotto 16 px`);
       } return r; }, nome)));
-    problemi.push(...(await accostamenti(p, nome)));
+    problemi.push(...(await accostamenti(p, nome)), ...(await contrasti(p, nome)));
     await p.screenshot({ path: join(cart, `${dim}-${String(++n).padStart(2, '0')}-${nome}.png`), fullPage: !(await p.locator('#foglio[open]').count()) });
   };
   const chiudi = () => p.locator('#foglio header [data-az=chiudi]').click();

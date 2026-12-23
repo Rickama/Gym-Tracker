@@ -6,6 +6,7 @@ import * as P from '../progressione.js';
 import { CARDIO_SEDUTA, testoCardio, AVVISO_MEDICO } from '../cardio.js';
 import { azioni, campi, viste, vai, disegna, aggiorna, apriFoglio, chiudiFoglio, ridisegnaFoglio, conferma, messaggio, vuoto, riga, segmenti, campoTesto, rotta } from '../ui.js';
 import { icona } from '../icone.js';
+import { rimbalzo, scoppio } from '../effetti.js';
 
 export const pillola = (tipo, piccola) => html`<span class="pillola ${/^[ABC]$/.test(tipo) ? 'p-' + tipo : 'p-X'} ${piccola ? 'piccola' : ''}" aria-hidden="true">${tipo}</span>`;
 const daScheda = (id) => S.kv.scheda.flatMap((s) => s.esercizi).find((e) => e.id === id);
@@ -82,10 +83,10 @@ export function consigli(prossima) {
 const ultimaVolta = (tipo) => { const u = S.sedute.filter((s) => s.fine && s.tipo === tipo).sort((a, b) => b.inizio - a.inizio)[0]; return u ? `ultima: ${dataRelativa(u.giorno).toLowerCase()}` : 'mai svolta'; };
 viste.allenamento = () => {
   const p = prossimaSeduta(S.sedute, S.kv.scheda), b = S.kv.bozza;
-  return { titolo: 'Allenamento', corpo: html`
-    ${b ? html`<section class="scheda"><div class="capo"><div><h2>Seduta ${b.tipo} in corso</h2><small>${b.nome} · ${P.serieFatte(b)} serie fatte</small></div>${pillola(b.tipo)}</div><button class="btn primario" data-az="vai" data-a="seduta">Riprendi</button></section>` : ''}
+  return { titolo: 'Allenamento', tipo: b?.tipo || p, corpo: html`
+    ${b ? html`<section class="scheda blocco tono"><div class="capo"><div><h2>Seduta ${b.tipo} in corso</h2><small>${b.nome} · ${P.serieFatte(b)} serie fatte</small></div>${pillola(b.tipo)}</div><button class="btn primario" data-az="vai" data-a="seduta">Riprendi</button></section>` : ''}
     ${avvisoLeggera()}
-    <section class="scheda lista">${S.kv.scheda.map((s) => html`<button class="riga" data-az="anteprima" data-tipo="${s.id}">${pillola(s.id)}<span class="cresci"><b>${s.nome}</b><small>${s.id === p ? 'Prossima · ' : ''}${s.esercizi.length} esercizi, ${seriePerSeduta(s)} serie · ${ultimaVolta(s.id)}</small></span>${icona('destra')}</button>`)}</section>
+    <section class="scheda lista sedute">${S.kv.scheda.map((s) => html`<button class="riga ${s.id === p && !b ? 'prossima' : ''}" data-az="anteprima" data-tipo="${s.id}">${pillola(s.id)}<span class="cresci"><b>${s.nome}</b><small>${s.id === p ? 'Prossima · ' : ''}${s.esercizi.length} esercizi, ${seriePerSeduta(s)} serie · ${ultimaVolta(s.id)}</small></span>${icona('destra')}</button>`)}</section>
     <section class="scheda lista">
       ${riga('vai', { a: 'cardio' }, 'Cardio e corsa', 'Registra, importa, guida', 'destra', icona('corsa'))}
       ${riga('vai', { a: 'storico' }, 'Storico', S.sedute.length ? `${S.sedute.length} ${S.sedute.length === 1 ? 'seduta' : 'sedute'}` : 'Ancora nessuna seduta', 'destra', icona('storico'))}
@@ -209,7 +210,9 @@ azioni.spunta = (b, d) => {
     const segna = (k) => { const e = document.querySelector(`[data-campo=serie][data-k=${k}][data-uid="${d.uid}"][data-i="${d.i}"]`); return e ? numeroTra(e.placeholder, 0, 3600) : null; };
     x.rip ??= segna('rip'); if (v.secondi) x.sec ??= segna('sec');
   });
+  const nuovo = document.querySelector(`.spunta[data-uid="${CSS.escape(d.uid)}"][data-i="${d.i}"]`);
   if (x.fatta && completa(v)) document.querySelector(`#es-${CSS.escape(d.uid)} .riserva`)?.scrollIntoView({ block: 'nearest' });
+  if (x.fatta) { if (completa(v)) scoppio(nuovo); rimbalzo(nuovo); } // dopo lo scorrimento, per partire dal pulsante
 };
 azioni.riserva = (b, d) => {
   modifica((s) => {
@@ -297,10 +300,11 @@ azioni.concludi = async () => {
   const sug = [...new Set(fine.esercizi.map((v) => v.id))];
   apriFoglio('Seduta salvata', () => {
     const l = sug.map(suggerimentoAperto).filter((x) => x && x.sedutaId === s.id);
-    return html`<div class="valori"><div><span class="medio">${durata((fine.fine - fine.inizio) / 1000)}</span><small>durata</small></div><div><span class="medio">${P.serieFatte(fine)}</span><small>serie</small></div><div><span class="medio">${num(P.volume(fine), 0)}</span><small>kg di volume</small></div></div>
+    return html`<div class="valori blocco tono"><div><span class="medio">${durata((fine.fine - fine.inizio) / 1000)}</span><small>durata</small></div><div><span class="medio">${P.serieFatte(fine)}</span><small>serie</small></div><div><span class="medio">${num(P.volume(fine), 0)}</span><small>kg di volume</small></div></div>
       ${ora - s.inizio > 4 * 3600e3 ? html`<div class="avviso">${icona('info')}<div>La seduta è rimasta aperta a lungo: controlla la durata nello storico.</div></div>` : ''}
       ${l.length ? html`<h3>Per la prossima volta</h3>${l.map((x) => schedaSug(x))}` : html`<p class="det">Nessuna modifica suggerita: continua con gli stessi carichi.</p>`}<button class="btn primario" data-az="chiudi">Fatto</button>`;
   });
+  scoppio(null, true);
 };
 
 // ---------- Storico ----------
@@ -313,8 +317,8 @@ function dettaglio(id) {
   if (!s) { vai('storico', true); return null; }
   cambia(id);
   const c = S.cardio.filter((x) => x.sedutaId === id);
-  return { titolo: `Seduta ${s.tipo}`, indietro: 'storico', destra: bottoneAnnulla(), corpo: html`
-    <section class="scheda"><div class="capo"><div><h3>${dataLunga(s.giorno)}</h3><small>${s.nome}${s.leggera ? ' · settimana leggera' : ''}</small></div>${pillola(s.tipo)}</div>
+  return { titolo: `Seduta ${s.tipo}`, tipo: s.tipo, indietro: 'storico', destra: bottoneAnnulla(), corpo: html`
+    <section class="scheda blocco tono"><div class="capo"><div><h3>${dataLunga(s.giorno)}</h3><small>${s.nome}${s.leggera ? ' · settimana leggera' : ''}</small></div>${pillola(s.tipo)}</div>
       <div class="valori"><div><span class="medio">${durata((s.fine - s.inizio) / 1000)}</span><small>durata</small></div><div><span class="medio">${P.serieFatte(s)}</span><small>serie</small></div><div><span class="medio">${num(P.volume(s), 0)}</span><small>kg di volume</small></div></div>
       ${c.map((x) => html`<small>Cardio: ${durata(x.durata)}${x.sforzo ? `, sforzo ${x.sforzo} su 10` : ''}</small>`)}
       <div class="due"><button class="btn" data-az="dataSeduta">${icona('modifica')}Durata</button><button class="btn" data-az="pdfSeduta" data-id="${id}">${icona('condividi')}PDF</button></div></section>

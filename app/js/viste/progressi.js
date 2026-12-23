@@ -21,7 +21,7 @@ function riepilogo() {
   if (p2.length >= 2) { const m2 = media(p2), m1 = p1.length >= 2 ? media(p1) : null, dif = m1 && arrotonda(m2 - m1, 1); r.push(`Peso medio ${num(m2, 1, true)} kg${m1 ? (dif === 0 ? ', stabile rispetto ai 7 giorni prima' : `, ${num(Math.abs(dif))} kg ${dif < 0 ? 'in meno' : 'in più'} rispetto ai 7 giorni prima`) : ''}.`); }
   const gd = giorniDiario(da, g); if (gd.length >= 3) { const t = gd.map(totaliDi); r.push(`In media ${num(media(t.map((x) => x.kcal)), 0)} kcal e ${num(media(t.map((x) => x.p)), 0)} g di proteine su ${gd.length} giorni registrati.`); }
   const c = S.cardio.filter((x) => x.giorno >= da && x.giorno <= g); if (c.length) r.push(`${durata(somma(c, (x) => x.durata))} di cardio e corsa.`);
-  return html`<section class="scheda" style="gap:6px"><h2>Ultimi 7 giorni</h2>${r.length ? r.map((x) => html`<p>${x}</p>`) : html`<p class="det">Dati insufficienti per un riepilogo. Registra sedute, pesate o pasti per qualche giorno.</p>`}</section>`;
+  return html`<section class="scheda blocco lime" style="gap:6px"><h2>Ultimi 7 giorni</h2>${r.length ? r.map((x) => html`<p>${x}</p>`) : html`<p class="det">Dati insufficienti per un riepilogo. Registra sedute, pesate o pasti per qualche giorno.</p>`}</section>`;
 }
 
 // ---------- Corpo ----------

@@ -1,8 +1,0 @@
-/* Comune alle tre bozze: colori, inchiostri, gerarchia. */
-:root{--sfondo:#14111C;--scheda:#1E1A2B;--rialzo:#2C2640;--bordo:#40385C;--testo:#F8F6FF;--testo2:#C3BAD8;--accento:#C6F53C;--a:#C6F53C;--b:#AF97FF;--c:#FF9A62;--errore:#FF8A93;--ink:#14111C;--tono:var(--a)}
-[data-tipo=B]{--tono:var(--b)}[data-tipo=C]{--tono:var(--c)}
-h1,h2,.grande,.medio,.pillola,.es h3,.titolo-super h3{font-family:var(--titoli);font-weight:var(--peso)}
-.primario,.pillola,.stato.ok,.spunta[aria-checked=true],.segmenti [aria-pressed=true],.messaggio{color:var(--ink)}
-.p-X{color:var(--testo2)}.stato.ok,.spunta[aria-checked=true]{background:var(--accento);border-color:var(--accento)}
-.traccia>i{background:var(--accento)}.traccia.t2>i{background:var(--b)}input::placeholder{color:#a99fc2}
-.minore .medio{font-size:20px}.traccia{height:10px;border-radius:5px}.traccia>i{border-radius:5px}
