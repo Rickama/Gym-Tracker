@@ -19,14 +19,14 @@ export function suggerimentoAperto(id) {
   if (!sug || S.kv.prossimi[id]?.sedutaId === st[0].sedutaId) return null;
   return { ...sug, id, nome: es.nome, sedutaId: st[0].sedutaId };
 }
-const testoSug = (s) => ({
-  aumenta: () => `Prossima volta prova ${num(s.kg, 3)} kg (ora ${num(s.da, 3)}), ripartendo da ${s.rip} ripetizioni.`,
-  piu: () => (s.sec ? `Prossima volta prova ${s.sec} secondi di tenuta.` : `Prossima volta prova ${s.rip} ripetizioni per serie.`),
+const testoSug = (s, q) => ({
+  aumenta: () => `${q} prova ${num(s.kg, 3)} kg (ora ${num(s.da, 3)}), ripartendo da ${s.rip} ripetizioni.`,
+  piu: () => (s.sec ? `${q} prova ${s.sec} secondi di tenuta.` : `${q} prova ${s.rip} ripetizioni per serie.`),
   recupero: () => `${P.MSG_RECUPERO}.`, dolore: () => P.MSG_DOLORE,
 })[s.tipo]();
 export function schedaSug(s, conNome = true) {
   const scelta = s.tipo === 'aumenta' || s.tipo === 'piu';
-  return html`<div class="avviso ${s.tipo === 'dolore' ? 'stop' : ''}">${icona(scelta ? 'grafico' : 'avviso')}<div>${conNome ? html`<b>${s.nome}</b><br>` : ''}${testoSug(s)}${scelta ? html`<div class="due"><button class="testo-btn" data-az="sugSi" data-id="${s.id}">Accetta</button><button class="testo-btn" data-az="sugNo" data-id="${s.id}">Ignora</button></div>` : ''}</div></div>`;
+  return html`<div class="avviso ${s.tipo === 'dolore' ? 'stop' : ''}">${icona(scelta ? 'grafico' : 'avviso')}<div>${conNome ? html`<b>${s.nome}</b><br>` : ''}${testoSug(s, conNome ? 'Prossima volta' : 'Oggi')}${scelta ? html`<div class="due"><button class="testo-btn" data-az="sugSi" data-id="${s.id}">Accetta</button><button class="testo-btn" data-az="sugNo" data-id="${s.id}">Ignora</button></div>` : ''}</div></div>`;
 }
 function decidi(id, accettato) {
   const s = suggerimentoAperto(id);
@@ -172,7 +172,7 @@ viste.seduta = () => {
   const s = S.kv.bozza;
   if (!s) { vai('allenamento', true); return null; }
   cambia(s.id);
-  if (!s.esercizi.some((v) => aperti.has(v.uid))) { const v = s.esercizi.find((x) => !completa(x)); if (v) aperti.add(v.uid); }
+  if (!s.esercizi.some((v) => aperti.has(v.uid))) { const v = s.esercizi.find((x) => !completa(x)); if (v) apriVoce(s, v.uid); }
   const tot = s.esercizi.filter((v) => !v.saltato).reduce((t, v) => t + v.serie.length, 0), f = P.serieFatte(s), c = CARDIO_SEDUTA[s.tipo];
   return { titolo: `Seduta ${s.tipo}`, indietro: 'allenamento', senzaBarra: true, destra: html`${bottoneAnnulla()}<button class="tondo" data-az="menuSeduta" aria-label="Opzioni della seduta">${icona('menu')}</button>`, corpo: html`
     <div><div class="capo" style="margin-bottom:8px"><small>${s.nome}${s.leggera ? ' · settimana leggera' : ''}</small><small>${f} di ${tot} serie</small></div><div class="traccia" role="progressbar" aria-label="Serie fatte" aria-valuemin="0" aria-valuenow="${f}" aria-valuemax="${tot}"><i style="width:${tot ? (f / tot) * 100 : 0}%"></i></div></div>
@@ -183,7 +183,9 @@ viste.seduta = () => {
     <button class="btn primario" data-az="concludi">Termina allenamento</button>` };
 };
 
-azioni.apri = (b, d) => { if (aperti.has(d.uid)) aperti.delete(d.uid); else aperti.add(d.uid); disegna(); };
+/** Apre un esercizio; in una superserie apre anche il compagno, perché si alternano. */
+const apriVoce = (s, uid) => { for (const v of gruppi(s.esercizi).find((g) => g.some((x) => x.uid === uid)) || []) if (v.uid === uid || !completa(v)) aperti.add(v.uid); };
+azioni.apri = (b, d) => { if (aperti.has(d.uid)) aperti.delete(d.uid); else apriVoce(corrente(), d.uid); disegna(); };
 campi.serie = (c, d, tipo) => {
   const s = corrente(), v = voceDi(s, d.uid), x = v?.serie[d.i], n = numeroTra(c.value, 0, d.k === 'kg' ? 1000 : 3600);
   if (!x) return;
@@ -214,7 +216,7 @@ azioni.riserva = (b, d) => {
     const v = voceDi(s, d.uid); v.riserva = Number(d.v);
     if (s.fine) return;
     const poi = s.esercizi.find((x) => !completa(x));
-    if (poi) { aperti.delete(d.uid); aperti.add(poi.uid); }
+    if (poi) { aperti.delete(d.uid); apriVoce(s, poi.uid); }
   });
   const s = corrente(), poi = !s.fine && s.esercizi.find((x) => !completa(x));
   if (poi) document.querySelector(`#es-${CSS.escape(poi.uid)}`)?.scrollIntoView({ block: 'center' });
@@ -315,7 +317,7 @@ function dettaglio(id) {
     <section class="scheda"><div class="capo"><div><h3>${dataLunga(s.giorno)}</h3><small>${s.nome}${s.leggera ? ' · settimana leggera' : ''}</small></div>${pillola(s.tipo)}</div>
       <div class="valori"><div><span class="medio">${durata((s.fine - s.inizio) / 1000)}</span><small>durata</small></div><div><span class="medio">${P.serieFatte(s)}</span><small>serie</small></div><div><span class="medio">${num(P.volume(s), 0)}</span><small>kg di volume</small></div></div>
       ${c.map((x) => html`<small>Cardio: ${durata(x.durata)}${x.sforzo ? `, sforzo ${x.sforzo} su 10` : ''}</small>`)}
-      <div class="due"><button class="btn" data-az="dataSeduta">${icona('modifica')}Data e durata</button><button class="btn" data-az="pdfSeduta" data-id="${id}">${icona('condividi')}PDF</button></div></section>
+      <div class="due"><button class="btn" data-az="dataSeduta">${icona('modifica')}Durata</button><button class="btn" data-az="pdfSeduta" data-id="${id}">${icona('condividi')}PDF</button></div></section>
     <p class="sezione">Tocca un esercizio per vederlo o correggerlo</p>
     ${corpoSeduta(s)}
     <label class="campo"><span>Nota della seduta</span><textarea data-campo="notaSeduta" rows="2">${s.note}</textarea></label>
