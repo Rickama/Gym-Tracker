@@ -27,7 +27,7 @@ export function disegna(inizio = false) {
   const { vista, par } = rotta(), y = scrollY, prima = inizio ? null : fotografa(), v = viste[vista](...par);
   if (!v) return;
   document.body.classList.toggle('senza-barra', !!v.senzaBarra);
-  $('#testata').innerHTML = html`${v.indietro ? html`<button class="tondo" data-az="vai" data-a="${v.indietro}" aria-label="Indietro">${icona('sinistra')}</button>` : ''}<h1>${v.titolo}</h1>${v.destra || ''}${v.senzaBarra || vista === 'impostazioni' ? '' : html`<button class="tondo" data-az="vai" data-a="impostazioni" aria-label="Impostazioni">${icona('impostazioni')}</button>`}`;
+  $('#testata').innerHTML = html`${v.indietro ? html`<button class="tondo" data-az="vai" data-a="${v.indietro}" aria-label="Indietro">${icona('sinistra')}</button>` : ''}<h1 class="${v.stretto ? 'stretto' : ''}">${v.titolo}</h1>${v.destra || ''}${v.senzaBarra || vista === 'impostazioni' ? '' : html`<button class="tondo" data-az="vai" data-a="impostazioni" aria-label="Impostazioni">${icona('impostazioni')}</button>`}`;
   document.body.dataset.vista = vista; document.body.dataset.tipo = v.tipo || '';
   $('#vista').classList.toggle('entra', inizio); $('#vista').innerHTML = v.corpo;
   for (const b of document.querySelectorAll('#barra button')) { const si = TAB[vista] === b.dataset.a; b.classList.toggle('attivo', si); if (si) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }

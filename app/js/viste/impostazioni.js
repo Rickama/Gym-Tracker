@@ -6,6 +6,7 @@ import { icona } from '../icone.js';
 import { piano, pesoAttuale } from '../piano.js';
 import { crea, leggi } from '../backup.js';
 import { GRAFICHE } from '../temi.js';
+import { PARTI, accese, nonRiesce } from '../3d/palco.js';
 import { condividi } from '../condividi.js';
 
 const errore = (t) => { const e = document.querySelector('#errore'); e.innerHTML = html`${icona('avviso')}${t}`; e.scrollIntoView({ block: 'center' }); };
@@ -49,6 +50,7 @@ viste.impostazioni = () => {
     <section class="scheda lista">${riga('modificaProfilo', {}, 'Dati personali', `${etaOggi(pr)} anni, ${num(pr.altezza)} cm, ${num(pr.peso)} kg`)}${riga('modificaObiettivi', {}, 'Obiettivi', `${num(p.kcal, 0)} kcal, ${num(p.proteine, 0)} g di proteine`)}${riga('comeCalcolo', {}, 'Come sono calcolati', 'Fabbisogno, allenamenti, deficit')}</section>
     ${Math.abs(peso - pr.peso) >= 1 ? html`<section class="scheda"><p class="det">Gli obiettivi usano ${num(pr.peso)} kg. L'ultima pesata è ${num(peso)} kg.</p><button class="btn" data-az="ricalcola">Ricalcola con ${num(peso)} kg</button></section>` : ''}
     <section class="scheda"><h2>Grafica</h2><div class="grafiche" role="group" aria-label="Grafica">${GRAFICHE.map(([k, n]) => html`<button data-az="grafica" data-v="${k}" aria-pressed="${String(k === S.kv.grafica)}"><span class="cornice"><span class="anteprima" data-grafica="${k}" aria-hidden="true"><b><u></u><u></u><u></u></b></span></span>${n}</button>`)}</div></section>
+    <section class="scheda"><h2>Grafica 3D</h2><div>${PARTI.map(([k, n, det]) => html`<button class="riga interruttore" role="switch" aria-checked="${String(accese()[k])}" data-az="grafica3d" data-v="${k}"><span class="cresci"><b>${n}</b><small>${det}</small></span><span class="leva" aria-hidden="true"></span></button>`)}</div>${nonRiesce() ? html`<small>Su questo iPhone il 3D non è disponibile ora: l'app mostra la versione senza 3D.</small>` : ''}</section>
     <section class="scheda blocco"><h2>Backup</h2><small>${u ? `Ultimo backup: ${dataPiena(giorno(new Date(u)))}, ore ${new Date(u).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : 'Nessun backup creato finora.'}</small>
       <div class="avviso">${icona('avviso')}<div>I dati stanno solo su questo iPhone. Rimuovere l'app dalla Home o cancellare i dati di Safari può eliminare tutto.</div></div>
       ${foto.size ? html`<label class="opzione"><input type="checkbox" id="conFoto"><span class="cresci"><b>Includi le mie foto</b><small>${foto.size === 1 ? 'Una foto' : `${foto.size} foto`} degli esercizi: il file diventa più grande</small></span></label>` : ''}
@@ -56,6 +58,7 @@ viste.impostazioni = () => {
     <section class="scheda"><h3>Nota</h3><p class="det">I valori sono stime. L'app non sostituisce medico o dietista.</p><small>Prodotti confezionati: Open Food Facts, licenza ODbL. Alimenti comuni: vedi app/FONTI.md nel repository.</small></section>` };
 };
 azioni.grafica = async (b, d) => { if (d.v === S.kv.grafica) return; const fatto = salvaKv('grafica', d.v); disegna(); await fatto; };
+azioni.grafica3d = async (b, d) => { const v = accese(), fatto = salvaKv('grafica3d', { ...v, [d.v]: !v[d.v] }); b.setAttribute('aria-checked', String(!v[d.v])); await fatto; };
 azioni.ricalcola = async () => { await salvaKv('profilo', { ...S.kv.profilo, peso: pesoAttuale() }); disegna(); messaggio('Obiettivi ricalcolati'); };
 azioni.comeCalcolo = () => { const p = piano(), r = (a, b) => html`<tr><td>${a}</td><td>${b}</td></tr>`; apriFoglio('Come sono calcolati', () => html`<p class="det">Sono stime, da correggere con l'andamento reale del peso.</p><table>
   ${r('Metabolismo basale (Mifflin-St Jeor)', `${num(p.bmr, 0)} kcal`)}${r(`Con attività quotidiana × ${num(S.kv.profilo.attivita, 2)}`, `${num(p.base, 0)} kcal`)}${r('Quota media per gli allenamenti', `+ ${num(p.quota, 0)} kcal`)}${r('Fabbisogno stimato', `${num(p.fabbisogno, 0)} kcal`)}${r('Deficit', `– ${num(p.deficit, 0)} kcal`)}${S.kv.obiettivi.adeguamento ? r('Adeguamenti accettati', `${num(S.kv.obiettivi.adeguamento, 0)} kcal`) : ''}${r('Minimo previsto', `${num(p.minimo, 0)} kcal`)}${r('Obiettivo', html`<b>${num(p.kcal, 0)} kcal</b>`)}${r('Proteine', `${num(p.proteine, 0)} g`)}${r('Grassi', `${num(p.grassi, 0)} g`)}${r('Carboidrati', `${num(p.carboidrati, 0)} g`)}${r('Fibre', `${num(p.fibre, 0)} g`)}</table>

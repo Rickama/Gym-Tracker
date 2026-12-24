@@ -1,8 +1,9 @@
 import { S, salvaKv, salvaMisura, misuraDi, ultimaMisura } from '../stato.js';
 import { html, num, perCampo, numeroTra, giorno, piuGiorni, giorniTra, lunedi, dataBreve, dataPiena, somma, media, durata, passo, arrotonda } from '../util.js';
-import { GRUPPI } from '../scheda.js';
+import { GRUPPI, nomeEs } from '../scheda.js';
 import * as P from '../progressione.js';
 import { mediaMobile } from '../nutrizione.js';
+import { in3d, palco, aggiornaPalco, voltaPalco } from '../3d/palco.js';
 import { azioni, campi, viste, disegna, apriFoglio, chiudiFoglio, messaggio, vuoto, segmenti, campoTesto } from '../ui.js';
 import { icona } from '../icone.js';
 import { graficoLinea, graficoBarre } from '../grafici.js';
@@ -10,8 +11,22 @@ import { totaliDi, valutaAdeguamento } from '../piano.js';
 
 let sezione = 'corpo', esercizio = null, settimana = 0;
 const settimane = (n) => { const l = lunedi(giorno()); return Array.from({ length: n }, (_, i) => piuGiorni(l, -7 * (n - 1 - i))); };
-viste.progressi = () => ({ titolo: 'Progressi', corpo: html`${riepilogo()}${segmenti('sezione', [['corpo', 'Corpo'], ['cibo', 'Cibo'], ['forza', 'Forza'], ['cardio', 'Cardio']], sezione, 'Sezione')}${{ corpo, cibo, forza, cardio }[sezione]()}` });
+viste.progressi = () => ({ titolo: 'Progressi', corpo: html`${in3d('corpo') ? figura() : ''}${riepilogo()}${segmenti('sezione', [['corpo', 'Corpo'], ['cibo', 'Cibo'], ['forza', 'Forza'], ['cardio', 'Cardio']], sezione, 'Sezione')}${{ corpo, cibo, forza, cardio }[sezione]()}` });
 azioni.sezione = (b, d) => { sezione = d.v; disegna(); };
+
+// ---------- Corpo in 3D ----------
+let muscolo = 'petto';
+const muscoliSettimana = () => P.settimanaMuscoli(S.sedute, S.kv.scheda, Object.keys(GRUPPI));
+const quante = (m) => (m.previste ? `${m.fatte} di ${m.previste} serie` : m.fatte === 1 ? '1 serie' : `${m.fatte} serie`);
+const cartaMuscolo = (m) => html`<div class="capo"><h2>${GRUPPI[muscolo]}</h2><b class="medio">${quante(m)}</b></div><div class="traccia"><i style="width:${m.livello * 100}%"></i></div><p class="det">${m.esercizi.length ? m.esercizi.map(nomeEs).join(', ') : 'Nessun esercizio nella scheda'}</p>`;
+function figura() {
+  const m = muscoliSettimana(), livelli = Object.fromEntries(Object.entries(m).map(([k, x]) => [k, x.livello]));
+  const tocca = (k) => { muscolo = k; aggiornaPalco({ muscolo }); const c = document.querySelector('.muscolo3d'); if (c) c.innerHTML = cartaMuscolo(m[k]); };
+  const verso = (davanti) => { const b = document.querySelector('[data-az=corpoVolta]'); if (b) b.textContent = davanti ? 'Vedi dietro' : 'Vedi davanti'; };
+  return html`${palco('corpo', { livelli, muscolo }, { muscolo: tocca, verso }, html`<button class="btn volta" data-az="corpoVolta">Vedi dietro</button>`)}
+    <ul class="nascosto" aria-label="Serie degli ultimi 7 giorni per muscolo">${Object.entries(m).map(([k, x]) => html`<li>${GRUPPI[k]}: ${quante(x)}</li>`)}</ul><section class="scheda muscolo3d" aria-live="polite">${cartaMuscolo(m[muscolo])}</section>`;
+}
+azioni.corpoVolta = () => voltaPalco();
 
 const giorniDiario = (dal, al) => [...new Set(S.diario.filter((v) => v.giorno >= dal && v.giorno <= al).map((v) => v.giorno))];
 function riepilogo() {
@@ -58,7 +73,7 @@ azioni.accettaKcal = async (b, d) => { const o = S.kv.obiettivi, v = Number(d.v)
 
 // ---------- Forza ----------
 function forza() {
-  const nomi = new Map(); for (const s of [...S.sedute].sort((a, b) => a.inizio - b.inizio)) for (const v of s.esercizi) if (!v.saltato && v.serie.some((x) => x.fatta)) nomi.set(v.id, v.nome);
+  const nomi = new Map(); for (const s of [...S.sedute].sort((a, b) => a.inizio - b.inizio)) for (const v of s.esercizi) if (!v.saltato && v.serie.some((x) => x.fatta)) nomi.set(v.id, nomeEs(v));
   if (!nomi.size) return vuoto('pesi', 'Nessuna serie registrata', 'Dopo il primo allenamento trovi qui la miglior serie e l\'andamento dei carichi.');
   if (!nomi.has(esercizio)) esercizio = nomi.keys().next().value;
   const st = P.storiaEsercizio(S.sedute, esercizio), m = P.migliorSerie(st), carico = st[0].carico;

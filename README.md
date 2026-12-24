@@ -12,11 +12,11 @@ La vecchia icona continua ad aprire `gym-tracker-v6.html`, che resta come archiv
 
 ## Uso
 
-- **Oggi**: prossima seduta (A, B, C in sequenza), calorie e proteine rimaste, peso, minuti di cardio.
-- **Allenamento**: seduta con carichi precedenti, suggerimenti da accettare o ignorare, storico, editor della scheda, PDF, cardio e corsa con importazione TCX, CSV e GPX.
-- **Cibo**: diario con porzioni, unità o grammi, preferiti, pasti salvati, codice a barre e ricerca su Open Food Facts.
-- **Progressi**: peso, misure, medie alimentari, forza, cardio.
-- **Impostazioni** (icona in alto a destra): dati personali, obiettivi, backup.
+- **Oggi**: prossimo allenamento (A, B, C in sequenza) con il suo attrezzo in 3D, calorie e proteine rimaste, peso, minuti di cardio.
+- **Allenamento**: scelta a rotazione tra A, B e C, schede con le immagini, seduta con un bilanciere che si carica a ogni esercizio completato, carichi precedenti, suggerimenti da accettare o ignorare, storico, editor della scheda, PDF, cardio e corsa con importazione TCX, CSV e GPX.
+- **Cibo**: shaker che si riempie con le proteine di oggi, diario con porzioni, unità o grammi, preferiti, pasti salvati, codice a barre e ricerca su Open Food Facts.
+- **Progressi**: corpo in 3D con le serie per muscolo degli ultimi 7 giorni, peso, misure, medie alimentari, forza, cardio.
+- **Impostazioni** (icona in alto a destra): dati personali, obiettivi, grafica, interruttori della grafica 3D, backup.
 
 **Attenzione:** rimuovere l'app dalla Home o cancellare i dati di Safari può eliminare tutto. Crea ogni tanto un backup da Impostazioni e salvalo su File.
 
@@ -37,7 +37,10 @@ HTML, CSS e JavaScript a moduli, senza framework e senza compilazione: i file si
 | `app/js/viste/`, `ui.js`, `grafici.js` | schermate e componenti |
 | `app/js/effetti.js` | animazioni brevi, spente con "Riduci movimento" |
 | `app/js/muscoli.js` | icone dei gruppi muscolari, scelte dagli esercizi della seduta |
-| `app/esercizi/`, `app/js/disegni.js` | disegni degli esercizi (il nome del file è l'id in `scheda.js`), testi alternativi e zona della miniatura |
+| `app/js/3d/palco.js` | parte 3D vista dall'app: interruttori, unico canvas conservato tra un ridisegno e l'altro, ritorno alla versione senza 3D |
+| `app/js/3d/motore.js`, `modelli.js` | scene, gesti e ciclo di disegno; attrezzi, shaker, corpo e materiali |
+| `app/3d/` | Three.js 0.180.0 e corpo con 10 gruppi muscolari, in locale, con le licenze; caricati solo quando servono |
+| `app/esercizi/`, `app/js/disegni.js` | immagini WebP 900 × 600 degli esercizi con licenza (il nome del file è l'id in `scheda.js`), testi alternativi e zona della miniatura |
 | `app/css/temi.css`, `app/js/temi.js` | grafiche alternative; gli sfondi si rigenerano con `app/test/sfondi.py` |
 | `app/js/viste/esercizio.js` | miniatura, foglio dell'esercizio, foto personali (solo in IndexedDB) |
 | `app/grafica/` | carattere dei titoli e texture originali; sfondo, texture e icone si rigenerano con `app/test/texture.py` |
@@ -51,6 +54,10 @@ Cambia `VERSIONE` in `sw.js` e, se aggiungi o togli file, aggiorna l'elenco `FIL
 
 Per cambiare la struttura dei dati aggiungi una funzione in coda a `MIGRAZIONI` in `app/js/db.js` e aumenta `VERSIONE_SCHEMA`.
 
+## Grafica 3D
+
+In Impostazioni ci sono tre interruttori (Attrezzi, Corpo, Shaker), salvati in `grafica3d` e inclusi nel backup; se la voce manca sono accesi. Con un interruttore spento, senza WebGL 2 o se il contesto si perde e non torna, la schermata usa la versione senza 3D. Il disegno si ferma quando il modello non è visibile o l'app è in secondo piano; con "Riduci movimento" non ci sono oscillazioni.
+
 ## Prove
 
 Servono Node 22 e, per il browser, Playwright (non è una dipendenza dell'app).
@@ -62,3 +69,5 @@ node --test app/test/unita.test.mjs
 ```bash
 node app/test/e2e.mjs webkit
 ```
+
+Al posto di `webkit` si può usare `chromium`. Con `PROVA='^3D'` davanti al comando si svolgono solo le prove il cui nome corrisponde all'espressione; il secondo argomento è la cartella degli screenshot.

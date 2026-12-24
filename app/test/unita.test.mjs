@@ -174,12 +174,38 @@ test('backup: rifiuta i file errati', () => {
   eq(B.leggi(JSON.stringify(B.crea(vuoti))).dati, vuoti);
 });
 test('disegni: ogni esercizio della scheda ha il suo, con testo alternativo e zona valida', () => {
-  const file = readdirSync(new URL('../esercizi/', import.meta.url)).sort();
-  eq([...D.conDisegno].sort().map((x) => x + '.svg'), file); assert.equal(file.length, 28);
-  for (const e of S.schedaIniziale().flatMap((s) => s.esercizi)) assert.equal(D.disegno(e.id)?.file, `app/esercizi/${e.id}.svg`, e.id);
+  const file = readdirSync(new URL('../esercizi/', import.meta.url)).filter((f) => !f.startsWith('LICENZA')).sort();
+  eq([...D.conDisegno].sort().map((x) => x + '.webp'), file); assert.equal(file.length, 28);
+  for (const e of S.schedaIniziale().flatMap((s) => s.esercizi)) assert.equal(D.disegno(e.id)?.file, `app/esercizi/${e.id}.webp`, e.id);
   const alt = D.conDisegno.map((x) => D.disegno(x).alt); assert.ok(alt.every((a) => a.length > 40 && a.endsWith('.'))); assert.equal(new Set(alt).size, 28);
-  for (const x of D.conDisegno) { const [a, b, c, d] = D.disegno(x).zona; assert.ok(a >= (x === 'crunch-plank' ? 0 : 250) && b >= 0 && c > a && d > b && c <= 600 && d <= 600, x); }
+  for (const x of D.conDisegno) { const [a, b, c, d] = D.disegno(x).zona; assert.ok(a >= (x === 'crunch-plank' ? 0 : 250) && b >= 0 && c > a && d > b && c <= 900 && d <= 600, x); }
   eq(D.disegno('push-down-corda'), D.disegno('push-down')); for (const x of ['leg-press', 'constructor', 'abc123']) assert.equal(D.disegno(x), null);
+});
+test('immagini degli esercizi: WebP di 900 × 600', () => {
+  for (const x of D.conDisegno) { const b = readFileSync(new URL(`../esercizi/${x}.webp`, import.meta.url)); assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP'); assert.equal(b.toString('latin1', 12, 16), 'VP8 ', x); eq([b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff], [D.LARGO, D.ALTO], x); }
+});
+test('nomi mostrati: solo la lettera, goblet squat anche se salvato con il nome di prima', () => {
+  assert.equal(S.nomeAllenamento('B'), 'Allenamento B'); const q = es('dumbbell-squat'); assert.equal(q.id, 'dumbbell-squat'); assert.equal(q.nome, 'Goblet squat con kettlebell');
+  const vecchio = Object.freeze({ id: 'dumbbell-squat', nome: 'Dumbbell squat' }); assert.equal(S.nomeEs(vecchio), 'Goblet squat con kettlebell'); assert.equal(S.nomeEs({ id: 'dumbbell-squat', nome: 'Nome mio' }), 'Nome mio'); assert.equal(S.nomeEs(es('hammer')), es('hammer').nome);
+});
+test('serie per muscolo negli ultimi 7 giorni', () => {
+  const oggi = '2026-05-31', seduta = (n, tipo, extra = {}) => ({ fine: 1, giorno: U.piuGiorni(oggi, -n), esercizi: scheda.find((s) => s.id === tipo).esercizi.map((e) => ({ ...e, saltato: false, serie: Array.from({ length: e.serie }, () => ({ fatta: true })) })), ...extra }), f = (...l) => P.settimanaMuscoli(l, scheda, Object.keys(S.GRUPPI), oggi);
+  let m = f(); eq([m.petto.fatte, m.petto.previste, m.petto.livello], [0, 12, 0]); eq(Object.fromEntries(Object.entries(m).map(([k, x]) => [k, x.previste])), S.seriePerGruppo(scheda));
+  m = f(seduta(0, 'A'), seduta(6, 'B')); eq([m.petto.fatte, m.petto.livello, m.spalle.fatte, m.schiena.fatte, m.polpacci.fatte], [9, 0.75, 9, 10, 0]);
+  assert.equal(f(seduta(7, 'A')).petto.fatte, 0, 'il settimo giorno prima è fuori'); assert.equal(f(seduta(-1, 'A')).petto.fatte, 0, 'il futuro è fuori'); assert.equal(f(seduta(0, 'A', { fine: null })).petto.fatte, 0, 'solo sedute concluse');
+  assert.equal(f(seduta(0, 'A'), seduta(1, 'A')).petto.livello, 1, 'mai oltre il pieno');
+  const s = seduta(0, 'A'); s.esercizi[0].saltato = true; s.esercizi[1].serie[0].fatta = false; s.esercizi[2] = { ...s.esercizi[2], id: 'croci-cavi', nome: 'Croci ai cavi' }; m = f(s); assert.equal(m.petto.fatte, 4); eq(m.petto.esercizi.map((e) => e.id), ['panca-inclinata', 'croci-manubri', 'peck-deck', 'chest-press', 'croci-cavi']);
+  // Gruppo tolto dalla scheda, ma allenato.
+  const senza = scheda.map((x) => ({ ...x, esercizi: x.esercizi.filter((e) => e.gruppo !== 'femorali') })); eq([P.settimanaMuscoli([seduta(0, 'C')], senza, ['femorali'], oggi).femorali].map((x) => [x.fatte, x.previste, x.livello]), [[4, 0, 1]]);
+});
+test('bilanciere della seduta: esercizi completati, saltati esclusi', () => {
+  const v = (fatte, saltato = false) => ({ saltato, serie: fatte.map((fatta) => ({ fatta })) }); eq(P.avanzamento({ esercizi: [v([true, true]), v([true, false]), v([false], true), v([])] }), { fatti: 1, totale: 3 });
+});
+test('livello dello shaker', () => eq([[0, 136], [68, 136], [136, 136], [300, 136], [10, 0]].map((x) => N.livelloShaker(...x)), [0, 0.5, 1, 1, 0]));
+test('backup: interruttori del 3D facoltativi e controllati', () => {
+  const con = (kv) => JSON.stringify(B.crea({ kv, sedute: [], cardio: [], diario: [], misure: [], alimenti: [], pasti: [] }));
+  eq(B.leggi(con([])).dati.kv, []); const k = [{ k: 'grafica3d', v: { attrezzi: false, corpo: true, shaker: true } }]; eq(B.leggi(con(k)).dati.kv, k);
+  for (const v of [null, 'no', { attrezzi: 1 }]) assert.throws(() => B.leggi(con([{ k: 'grafica3d', v }])), B.ErroreBackup);
 });
 test('grafiche: ogni palette definisce le stesse variabili e ha il suo sfondo', () => {
   const css = readFileSync(new URL('../css/temi.css', import.meta.url), 'utf8'), blocco = (k) => css.split(`\n[data-grafica=${k}]{`)[1].split('}')[0], nomi = (t) => [...t.matchAll(/--([\w-]+):/g)].map((m) => m[1]).filter((x) => !['sa', 'stato'].includes(x)).sort();
@@ -197,7 +223,7 @@ test('backup: foto facoltative', () => {
 test('service worker: elenco completo dei file, senza widget né vecchio tracker', { skip: !existsSync(new URL('../../sw.js', import.meta.url)) }, () => {
   const radice = new URL('../../', import.meta.url), sw = readFileSync(new URL('sw.js', radice), 'utf8');
   const elenco = eval(/const FILE = (\[[\s\S]*?\]);/.exec(sw)[1]);
-  const attesi = readdirSync(new URL('app/', radice), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => 'app/' + (f.parentPath + '/' + f.name).split('/app/').pop()).filter((f) => !/^app\/+(test\/|FONTI|librerie\/LICENZA)/.test(f));
+  const attesi = readdirSync(new URL('app/', radice), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => 'app/' + (f.parentPath + '/' + f.name).split('/app/').pop()).filter((f) => !/^app\/+(test\/|FONTI|.*\/LICENZA)/.test(f));
   eq([...elenco].sort(), ['./', 'index.html', 'manifest.webmanifest', ...attesi].sort());
   assert.ok(elenco.every((f) => !/widget|v6/.test(f)));
 });

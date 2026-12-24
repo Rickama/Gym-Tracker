@@ -3,6 +3,7 @@ import { avvia, S, suErrore } from './stato.js';
 import { html } from './util.js';
 import { applica } from './temi.js';
 import { icona } from './icone.js';
+import { collegaPalco } from './3d/palco.js';
 import { azioni, collegaEventi, disegna, vai, rotta, messaggio, impostaGuardia } from './ui.js';
 import './viste/allenamento.js';
 import './viste/oggi.js';
@@ -34,7 +35,7 @@ try {
   await avvia();
   // Vale anche dopo l'importazione di un backup.
   let grafica; const vesti = () => { if (S.kv.grafica !== grafica) S.kv.grafica = grafica = applica(S.kv.grafica); };
-  vesti(); document.addEventListener('disegnato', vesti);
+  vesti(); document.addEventListener('disegnato', vesti); collegaPalco();
   collegaEventi();
   document.addEventListener('disegnato', mostraAggiornamento);
   impostaGuardia(() => (S.kv.profilo ? null : 'avvio'));

@@ -1,6 +1,6 @@
 // Service worker: mette in cache solo i file dell'app.
 // A ogni pubblicazione va cambiata VERSIONE, altrimenti gli iPhone già installati non si aggiornano.
-const VERSIONE = '2026.12.8';
+const VERSIONE = '2026.12.9';
 const CACHE = 'gym-tracker-app-' + VERSIONE;
 const FILE = [
   './', 'index.html', 'manifest.webmanifest', 'app/css/app.css', 'app/css/temi.css',
@@ -10,13 +10,14 @@ const FILE = [
   'app/librerie/jspdf.umd.min.js', 'app/librerie/zxing.min.js',
   'app/grafica/dela.woff2', 'app/grafica/sfondo.webp', 'app/grafica/texture.webp',
   'app/grafica/grana.webp', 'app/grafica/laguna.webp', 'app/grafica/tramonto.webp', 'app/grafica/fiamma.webp', 'app/grafica/porcellana.webp', 'app/grafica/magma.webp',
-  'app/esercizi/abdominal-machine.svg', 'app/esercizi/affondi.svg', 'app/esercizi/alzate-frontali.svg', 'app/esercizi/alzate-laterali.svg',
-  'app/esercizi/calf-machine.svg', 'app/esercizi/chest-press.svg', 'app/esercizi/croci-inverse.svg', 'app/esercizi/croci-manubri.svg',
-  'app/esercizi/crunch-plank.svg', 'app/esercizi/curl-ez.svg', 'app/esercizi/curl-inclinata.svg', 'app/esercizi/curl-inverso-ez.svg',
-  'app/esercizi/curl-polsi.svg', 'app/esercizi/dumbbell-squat.svg', 'app/esercizi/estensioni-cavo.svg', 'app/esercizi/hammer.svg',
-  'app/esercizi/lat-inversa.svg', 'app/esercizi/leg-curl.svg', 'app/esercizi/leg-extension.svg', 'app/esercizi/panca-inclinata.svg',
-  'app/esercizi/peck-deck.svg', 'app/esercizi/pulley-basso.svg', 'app/esercizi/push-down.svg', 'app/esercizi/rematore-appoggio.svg',
-  'app/esercizi/russian-twist.svg', 'app/esercizi/shoulder-press.svg', 'app/esercizi/sit-up-torsione.svg', 'app/esercizi/tricipiti-panca.svg',
+  'app/esercizi/abdominal-machine.webp', 'app/esercizi/affondi.webp', 'app/esercizi/alzate-frontali.webp', 'app/esercizi/alzate-laterali.webp',
+  'app/esercizi/calf-machine.webp', 'app/esercizi/chest-press.webp', 'app/esercizi/croci-inverse.webp', 'app/esercizi/croci-manubri.webp',
+  'app/esercizi/crunch-plank.webp', 'app/esercizi/curl-ez.webp', 'app/esercizi/curl-inclinata.webp', 'app/esercizi/curl-inverso-ez.webp',
+  'app/esercizi/curl-polsi.webp', 'app/esercizi/dumbbell-squat.webp', 'app/esercizi/estensioni-cavo.webp', 'app/esercizi/hammer.webp',
+  'app/esercizi/lat-inversa.webp', 'app/esercizi/leg-curl.webp', 'app/esercizi/leg-extension.webp', 'app/esercizi/panca-inclinata.webp',
+  'app/esercizi/peck-deck.webp', 'app/esercizi/pulley-basso.webp', 'app/esercizi/push-down.webp', 'app/esercizi/rematore-appoggio.webp',
+  'app/esercizi/russian-twist.webp', 'app/esercizi/shoulder-press.webp', 'app/esercizi/sit-up-torsione.webp', 'app/esercizi/tricipiti-panca.webp',
+  'app/3d/three.core.min.js', 'app/3d/three.module.min.js', 'app/3d/corpo.json', 'app/js/3d/palco.js', 'app/js/3d/motore.js', 'app/js/3d/modelli.js',
   'app/icone/icona-180.png', 'app/icone/icona-192.png', 'app/icone/icona-512.png', 'app/icone/icona-512-maschera.png',
 ];
 const INDIRIZZI = new Set(FILE.map((f) => new URL(f, self.registration.scope).href));
