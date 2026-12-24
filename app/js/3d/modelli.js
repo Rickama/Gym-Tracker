@@ -20,8 +20,12 @@ export function tavolozza() {
 
 // ---------- Materiali: grana, puntini, usura e zigrinatura calcolati sulla forma, senza immagini ----------
 export const RUMORE = `varying vec3 vO;
-float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-float ru(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+/* Soglia con il bordo largo almeno un pixel, per non vedere i gradini. */
+float orlo(float a,float b,float v){float w=fwidth(v)*.75;return smoothstep(a-w,b+w,v);}
+float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+// La griglia del rumore è ruotata rispetto agli attrezzi: sulle facce piane i granelli non risultano squadrati.
+const mat3 STORTA=mat3(0.,.8,.6,-.8,.36,-.48,-.6,-.48,.64);
+float ru(vec3 x){x=STORTA*x;vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 `;
 const ALTEZZA = {
   stampa: 'float al(vec3 p){return ru(p*70.)*.7+ru(p*30.)*.7;}',
@@ -36,9 +40,9 @@ function ruvido(m, tipo) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying mat3 vOn;\n' + RUMORE + ALTEZZA[tipo])
       .replace('#include <color_fragment>', `#include <color_fragment>
         float lontano=clamp(1.-length(fwidth(vO))*34.,0.,1.);
-        ${tipo === 'gomma' ? 'float p1=smoothstep(.775,.81,ru(vO*33.+7.)),p2=smoothstep(.79,.825,ru(vO*45.+31.));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.34,p1*.78);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.9,1.),p2*.62);' : ''}
+        ${tipo === 'gomma' ? 'float p1=orlo(.735,.765,ru(vO*31.+7.)*.78+ru(vO*67.+3.)*.22),p2=orlo(.745,.775,ru(vO*43.+31.)*.78+ru(vO*91.+11.)*.22);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.34,p1*.78);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.9,1.),p2*.62);' : ''}
         float usura=ru(vO*5.)*.6+ru(vO*13.)*.4;diffuseColor.rgb*=.86+.22*usura;
-        ${tipo === 'stampa' ? 'diffuseColor.a*=1.-.4*smoothstep(.66,.82,ru(vO*38.+5.)*.6+ru(vO*90.)*.4);' : ''}`)
+        ${tipo === 'stampa' ? 'diffuseColor.a*=1.-.4*orlo(.66,.82,ru(vO*38.+5.)*.6+ru(vO*90.)*.4);' : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (tipo === 'opaca' || tipo === 'stampa' ? 'roughnessFactor=1.;' : 'roughnessFactor=clamp(roughnessFactor+(usura-.5)*.42,.12,1.);'))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {const float e=.004;float a0=al(vO);vec3 gr=vec3(al(vO+vec3(e,0,0))-a0,al(vO+vec3(0,e,0))-a0,al(vO+vec3(0,0,e))-a0)/e;normal=normalize(normal-(vOn*gr)*${FORZA[tipo]}*lontano);}`);
@@ -109,7 +113,7 @@ export function bilanciere(col, s, C, pieno = true) {
 }
 export function manubrio(col, s, C) {
   const g = new T.Group();
-  g.add(giro(V([0, -0.45], [0.085, -0.45], [0.085, -0.2], [0.115, 0], [0.085, 0.2], [0.085, 0.45], [0, 0.45]), lacca(C.chiaro, 'presa')));
+  g.add(giro(arr(0.095, 0.45, 0.01), lacca(C.chiaro, 'presa')));
   for (const k of [-1, 1]) g.add(giro(arr(0.47, 0.21, 0.17, 10), lacca(col)).translateX(k * 0.52), giro(arr(0.33, 0.09, 0.07, 8), lacca(scuro(col, 0.4))).translateX(k * 0.76), targa(s, col, 0.62, k * 0.875, k, C), giro(arr(0.15, 0.03, 0.012), M('#d9dbe2', 0.25, 1)).translateX(k * 0.315));
   return g;
 }

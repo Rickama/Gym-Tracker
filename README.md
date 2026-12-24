@@ -12,8 +12,8 @@ La vecchia icona continua ad aprire `gym-tracker-v6.html`, che resta come archiv
 
 ## Uso
 
-- **Oggi**: prossimo allenamento (A, B, C in sequenza) con il suo attrezzo in 3D, calorie e proteine rimaste, peso, minuti di cardio.
-- **Allenamento**: scelta a rotazione tra A, B e C, schede con le immagini, seduta con un bilanciere che si carica a ogni esercizio completato, carichi precedenti, suggerimenti da accettare o ignorare, storico, editor della scheda, PDF, cardio e corsa con importazione TCX, CSV e GPX.
+- **Oggi**: prossimo allenamento (A, B, C in sequenza) con il suo attrezzo in 3D, da cambiare scorrendo di lato o con le frecce, calorie e proteine rimaste, peso, minuti di cardio.
+- **Allenamento**: A, B e C a rotazione per guardarne gli esercizi, schede con le immagini, seduta con un bilanciere che si carica a ogni esercizio completato, carichi precedenti, suggerimenti da accettare o ignorare, storico, editor della scheda, PDF, cardio e corsa con importazione TCX, CSV e GPX.
 - **Cibo**: shaker che si riempie con le proteine di oggi, diario con porzioni, unità o grammi, preferiti, pasti salvati, codice a barre e ricerca su Open Food Facts.
 - **Progressi**: corpo in 3D con le serie per muscolo degli ultimi 7 giorni, peso, misure, medie alimentari, forza, cardio.
 - **Impostazioni** (icona in alto a destra): dati personali, obiettivi, grafica, interruttori della grafica 3D, backup.
@@ -56,7 +56,7 @@ Per cambiare la struttura dei dati aggiungi una funzione in coda a `MIGRAZIONI` 
 
 ## Grafica 3D
 
-In Impostazioni ci sono tre interruttori (Attrezzi, Corpo, Shaker), salvati in `grafica3d` e inclusi nel backup; se la voce manca sono accesi. Con un interruttore spento, senza WebGL 2 o se il contesto si perde e non torna, la schermata usa la versione senza 3D. Il disegno si ferma quando il modello non è visibile o l'app è in secondo piano; con "Riduci movimento" non ci sono oscillazioni.
+In Impostazioni ci sono tre interruttori (Attrezzi, Corpo, Shaker), salvati in `grafica3d` e inclusi nel backup; se la voce manca sono accesi. Con un interruttore spento, senza WebGL 2 o se il contesto si perde e non torna, la schermata usa la versione senza 3D. Il disegno si ferma quando il modello non è visibile o l'app è in secondo piano; con "Riduci movimento" non ci sono oscillazioni. La definizione è quella dello schermo, fino a 3x; se il telefono rallenta scende a 2x.
 
 ## Prove
 
