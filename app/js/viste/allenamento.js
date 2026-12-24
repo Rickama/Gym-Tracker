@@ -62,25 +62,28 @@ export async function iniziaSeduta(tipo) {
   const s = S.kv.scheda.find((x) => x.id === tipo), leggera = P.leggeraAttiva(S.kv.leggera), ora = Date.now();
   if (!s?.esercizi.length) return messaggio('Questa seduta non ha esercizi. Aggiungili dalla scheda.');
   salvaKv('bozza', { id: nuovoId(), tipo, nome: s.nome, giorno: giorno(), inizio: ora, fine: null, leggera, note: '', riscaldamento: false, cardio: null, esercizi: s.esercizi.map((e) => voceDa(e, leggera)) });
-  aperti = new Set([S.kv.bozza.esercizi[0].uid]); passi = []; scelta.tipo = null;
+  aperti = new Set([S.kv.bozza.esercizi[0].uid]); passi = []; scelta.tipo = scelta.guardato = null;
   vai('seduta');
 }
 azioni.inizia = (b, d) => { chiudiFoglio(); iniziaSeduta(d.tipo); };
 
 // ---------- Scelta in 3D: attrezzi a rotazione e schede da sfogliare ----------
-/** Allenamento scelto a mano: vale finché si inizia una seduta o si chiude l'app. */
-export const scelta = { tipo: null };
+/** tipo: allenamento scelto in Oggi. guardato: quello che si sta guardando in Allenamento, che non cambia la scelta di Oggi. Valgono finché si inizia una seduta o si chiude l'app. */
+export const scelta = { tipo: null, guardato: null };
+export const frecce = (az) => html`<button class="tondo prec" data-az="${az}" data-v="-1" aria-label="Allenamento precedente">${icona('sinistra')}</button><button class="tondo succ" data-az="${az}" data-v="1" aria-label="Allenamento successivo">${icona('destra')}</button>`;
+/** Allenamento prima (-1) o dopo (1) quello mostrato. */
+export const vicino = (v) => { const l = ['A', 'B', 'C']; return l[(l.indexOf(document.body.dataset.tipo) + Number(v) + 3) % 3]; };
 const parti = (tipo) => html`<button class="btn primario" data-az="inizia" data-tipo="${tipo}" ${S.kv.bozza ? '' : html`aria-label="Inizia allenamento ${tipo}"`}>${S.kv.bozza ? `Riprendi ${S.kv.bozza.tipo}` : 'Inizia'}</button>`;
 /** Cambia l'attrezzo senza ridisegnare la pagina, così la rotazione non si interrompe e il fuoco resta sulla freccia. */
 function scegli(tipo) {
-  scelta.tipo = document.body.dataset.tipo = tipo; aggiornaPalco({ tipo });
+  scelta.guardato = document.body.dataset.tipo = tipo; aggiornaPalco({ tipo });
   const c = document.querySelector('.scelta3d .carta'); if (c) c.innerHTML = cartaScelta(tipo);
 }
 const cartaScelta = (t) => html`<div class="capo"><span class="pillola" aria-hidden="true">${t}</span><h2 aria-live="polite">${nomeAllenamento(t)}</h2></div><div class="due"><button class="btn" data-az="vai" data-a="allenamento/${t}" aria-label="Vedi gli esercizi dell'allenamento ${t}">Vedi esercizi</button>${parti(t)}</div>`;
-azioni.ruota = (b, d) => { const l = ['A', 'B', 'C']; scegli(l[(l.indexOf(document.body.dataset.tipo) + Number(d.v) + 3) % 3]); };
-const sceltaIn3d = (t) => html`<section class="scelta3d">${palco('allenamento', { tipo: t }, { scegli, apri: () => vai('allenamento/' + document.body.dataset.tipo) }, html`<button class="tondo prec" data-az="ruota" data-v="-1" aria-label="Allenamento precedente">${icona('sinistra')}</button><button class="tondo succ" data-az="ruota" data-v="1" aria-label="Allenamento successivo">${icona('destra')}</button>`)}<div class="carta blocco tono">${cartaScelta(t)}</div></section>`;
+azioni.ruota = (b, d) => scegli(vicino(d.v));
+const sceltaIn3d = (t) => html`<section class="scelta3d">${palco('allenamento', { tipo: t }, { scegli, apri: () => vai('allenamento/' + document.body.dataset.tipo) }, frecce('ruota'))}<div class="carta blocco tono">${cartaScelta(t)}</div></section>`;
 function sfoglia(t) {
-  const s = S.kv.scheda.find((x) => x.id === t); scelta.tipo = t;
+  const s = S.kv.scheda.find((x) => x.id === t); scelta.guardato = t;
   return { titolo: nomeAllenamento(t), tipo: t, indietro: 'allenamento', corpo: html`${palco('allenamento', { tipo: t, sfoglia: true })}
     ${s.esercizi.length ? html`<div class="nastro" role="list" aria-label="Esercizi dell'allenamento ${t}">${s.esercizi.map((e) => { const mia = foto.get(e.id), d = disegno(e.id), n = nomeEs(e); return html`<article role="listitem"><button data-az="immagine" data-tipo="${t}" data-id="${e.id}" data-scheda="1" aria-label="Mostra come si esegue: ${n}">${mia ? html`<img class="mia" src="${mia.url}" alt="Foto tua: ${n}">` : d ? html`<img src="${d.file}" alt="${d.alt}" width="900" height="600">` : icona('pesi')}</button><div><h3>${n}</h3><p>${volumeTesto(e)}</p></div></article>`; })}</div>` : vuoto('pesi', 'Nessun esercizio', 'Aggiungili da Modifica la scheda.')}
     ${parti(t)}` };
@@ -106,7 +109,7 @@ viste.allenamento = (quale) => {
   const p = prossimaSeduta(S.sedute, S.kv.scheda), b = S.kv.bozza, tre = in3d('attrezzi') && ['A', 'B', 'C'].every((k) => S.kv.scheda.some((s) => s.id === k));
   if (quale && tre && /^[ABC]$/.test(quale)) return sfoglia(quale);
   if (quale) { vai('allenamento', true); return null; }
-  const t = scelta.tipo || b?.tipo || p;
+  const t = scelta.guardato || b?.tipo || scelta.tipo || p;
   return { titolo: 'Allenamento', tipo: tre ? t : b?.tipo || p, corpo: html`
     ${b ? html`<section class="scheda blocco tono"><div class="capo"><div><h2>${nomeAllenamento(b.tipo)} in corso</h2><small>${P.serieFatte(b)} serie fatte</small></div>${pillola(b.tipo)}</div><button class="btn primario" data-az="vai" data-a="seduta">Riprendi</button></section>` : ''}
     ${avvisoLeggera()}

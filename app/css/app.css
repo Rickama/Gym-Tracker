@@ -142,7 +142,7 @@ h1{font-size:30px;line-height:1.1;letter-spacing:-.5px}#testata:has(>.tondo:firs
 .palco{position:relative;flex:none;margin:0 -16px;touch-action:pan-y;-webkit-user-select:none;user-select:none}.palco canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;-webkit-touch-callout:none}
 .palco>.det{position:absolute;inset:45% 0 auto;text-align:center}.palco.pronto>.det{display:none}
 .palco-oggi{height:min(46svh,380px)}.palco-allenamento{height:clamp(230px,calc(100svh - 440px),400px)}.palco-allenamento.sfoglia{height:clamp(140px,calc(100svh - 580px),280px)}.palco-seduta{height:25svh}.palco-shaker{height:min(38svh,320px)}.palco-corpo{height:clamp(300px,calc(100svh - 330px),520px)}
-.oggi3d{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}.oggi3d .az{display:grid;grid-template-columns:2fr 1fr;gap:10px}.oggi3d .btn{min-height:54px}.oggi3d .primario{background:var(--tono)}.oggi3d+.scheda{border-radius:10px 42px 42px 42px!important}
+.oggi3d{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}.oggi3d .consiglio:empty{display:none}.oggi3d .btn{min-height:54px}.oggi3d .primario{background:var(--tono);transition:background .3s}.oggi3d+.scheda{border-radius:10px 42px 42px 42px!important}
 .palco .prec,.palco .succ{position:absolute;bottom:8px;background:var(--rialzo);color:var(--testo);width:48px;height:48px}.palco .prec{left:16px}.palco .succ{right:16px}
 .scelta3d .carta{display:flex;flex-direction:column;gap:16px;border-radius:36px 36px 36px 10px!important;padding:20px;transition:background .3s}.scelta3d .capo{justify-content:flex-start;gap:14px}.scelta3d .capo>:first-child{flex:none}.scelta3d h2{font-size:23px;line-height:1.12}.scelta3d .pillola{width:58px;height:58px;font-size:30px;border-radius:18px 18px 18px 5px}.scelta3d .primario{min-height:54px}
 .nastro{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:16px;margin:0 -16px;padding:4px 16px 12px;scrollbar-width:none;overscroll-behavior-x:contain}.nastro::-webkit-scrollbar{display:none}
@@ -155,4 +155,4 @@ h1.stretto{font-size:19px!important;letter-spacing:-.4px}
 .avanza .capo>.medio{line-height:1.2}
 .interruttore{border-top:1px solid var(--bordo)}.interruttore:first-child{border-top:0}
 .leva{flex:none;width:54px;height:32px;border-radius:16px;background:var(--segna);position:relative;transition:background .2s}.leva::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:var(--scheda);transition:transform .2s}[aria-checked=true]>.leva{background:var(--accento)}[aria-checked=true]>.leva::after{transform:translateX(22px)}
-@media (prefers-reduced-motion:reduce){.scelta3d .carta,.leva,.leva::after{transition:none}}
+@media (prefers-reduced-motion:reduce){.scelta3d .carta,.oggi3d .primario,.leva,.leva::after{transition:none}}

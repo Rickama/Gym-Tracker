@@ -31,24 +31,36 @@ export function crea(tela, gl, avvisi) {
   }
   const gruppo = (n, f) => { if (!gruppi[n]) { gruppi[n] = new T.Group(); f(gruppi[n]); scena.add(gruppi[n]); } return gruppi[n]; };
   const attrezzo = (k, scala) => { const o = ATTREZZI[k](C[k], k, C); o.scale.setScalar(scala); return o; };
+  const scelto = () => Math.max(0, LETTERE.indexOf(dati.tipo));
+  /** Il gesto è abbastanza lungo o veloce da cambiare allenamento. */
+  const cambia_ = (tot, v) => Math.abs(tot) > 45 || Math.abs(v) > 0.35;
   const distanza = (alto, largo) => Math.max(alto, largo / cam.aspect) / 2 / Math.tan((cam.fov * Math.PI) / 360);
 
-  // ---------- Oggi: un solo attrezzo ----------
-  let pezzi;
+  // ---------- Oggi: un attrezzo alla volta, si cambia scorrendo di lato ----------
+  /** corsa: di quanto l'attrezzo scelto è spostato dal centro; era: scelta mostrata finora. */
+  let pezzi, corsa = 0, era = 0, lontano = 0, vista = 1;
+  const accanto = (i, sel) => ((i - sel + 4) % 3) - 1, PASSO = () => vista / 2 + 1.25;
   const oggi = {
-    prepara() { gruppo('oggi', (g) => { pezzi = {}; }); const i = LETTERE.indexOf(dati.tipo), k = dati.tipo; if (!pezzi[k]) gruppi.oggi.add((pezzi[k] = attrezzo(k, [0.8, 0.95, 1][i]))); for (const x of LETTERE) if (pezzi[x]) pezzi[x].visible = x === k; },
-    entra() { rot = calmo() ? 0 : -1.2; },
-    passo(dt, t) {
-      const i = LETTERE.indexOf(dati.tipo), p = pezzi[dati.tipo], d = distanza(1.85, [2.1, 2, 1.5][i]);
-      if (!presa && !calmo() && Math.abs(vel) <= 0.4) rot = eas(rot, Math.round(rot / (Math.PI * 2)) * Math.PI * 2 + Math.sin(t * 0.7) * [0.25, 0.25, 0.16][i], 2.5, dt);
-      p.rotation.y = rot + VERSO[i]; p.position.y = (calmo() ? 0 : Math.sin(t * 1.1) * 0.03) + [0, 0, -0.06][i]; cam.position.set(0, 0.5, d); cam.lookAt(0, 0, 0);
+    prepara() {
+      gruppo('oggi', (g) => { pezzi = LETTERE.map((k, i) => { const o = attrezzo(k, [0.8, 0.95, 1][i]); g.add(o); return o; }); R.compile(scena, cam); });
+      const sel = scelto(); if (sel !== era) { corsa = calmo() ? 0 : corsa + accanto(sel, era) * PASSO(); era = sel; vel = 0; }
     },
+    entra() { rot = calmo() ? 0 : -1.2; corsa = lontano = 0; },
+    passo(dt, t) {
+      const sel = scelto(), d = distanza(1.85, [2.1, 2, 1.5][sel]), fermo = calmo(); lontano = lontano && !fermo ? eas(lontano, d, 7, dt) : d; vista = 2 * lontano * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect;
+      if (!presa) corsa = fermo ? 0 : eas(corsa, 0, 8, dt);
+      if (!presa && !fermo && Math.abs(vel) <= 0.4) rot = eas(rot, Math.round(rot / (Math.PI * 2)) * Math.PI * 2 + Math.sin(t * 0.7) * [0.25, 0.25, 0.16][sel], 2.5, dt);
+      pezzi.forEach((p, i) => { const x = accanto(i, sel) * PASSO() + corsa; p.visible = i === sel || Math.abs(corsa) > 0.01; p.position.set(x, (fermo ? 0 : Math.sin(t * 1.1) * 0.03) + [0, 0, -0.06][i], 0); p.rotation.y = rot + VERSO[i] + x * 0.35; });
+      cam.position.set(0, 0.5, lontano); cam.lookAt(0, 0, 0);
+    },
+    // Con una seduta in corso l'allenamento non si cambia: il dito fa solo girare l'attrezzo.
+    trascina(tot, d, dt) { if (dati.fisso) { rot = presa.g + tot * 0.011; vel = (d / dt) * 11; } else corsa = presa.c + (tot / Math.max(1, largo)) * vista; },
+    lascia(tot, v) { if (!dati.fisso && cambia_(tot, v)) su.scegli?.(LETTERE[(scelto() + (tot < 0 ? 1 : 2)) % 3]); },
     tocco() { if (!calmo()) vel = 9; },
   };
 
   // ---------- Allenamento: attrezzi a rotazione ----------
   let anello, posti, giroA = 0, alza = 0;
-  const scelto = () => Math.max(0, LETTERE.indexOf(dati.tipo));
   const allenamento = {
     prepara() {
       gruppo('allenamento', (g) => {
@@ -71,7 +83,7 @@ export function crea(tela, gl, avvisi) {
     },
     trascina(tot) { giroA = presa.r + tot * 0.009; },
     lascia(tot, v) {
-      if (Math.abs(tot) <= 45 && Math.abs(v) <= 0.35) return;
+      if (!cambia_(tot, v)) return;
       const m = ((Math.round(-giroA / TERZO) % 3) + 3) % 3, sel = scelto(); su.scegli?.(LETTERE[m === sel ? (sel + (tot < 0 ? 1 : 2)) % 3 : m]);
     },
     tocco(x) { if (dati.sfoglia) return; const sel = scelto(); if (x < 0.24) su.scegli?.(LETTERE[(sel + 2) % 3]); else if (x > 0.76) su.scegli?.(LETTERE[(sel + 1) % 3]); else su.apri?.(); },
@@ -146,9 +158,9 @@ export function crea(tela, gl, avvisi) {
   // ---------- Ciclo ----------
   const viste = { oggi, allenamento, seduta, shaker: vasetto, corpo: figura }, calmo = () => riduci.matches;
   const segnala = () => { tela.parentElement?.classList.toggle('pronto', viste[nome].pronta?.() ?? true); };
-  let largo = 0, alto = 0;
+  let largo = 0, alto = 0, limite = 3, lenti = 0;
   function misura() {
-    const p = tela.parentElement, w = p?.clientWidth, h = p?.clientHeight, d = Math.min(devicePixelRatio || 1, 2); if (!w || !h) return false;
+    const p = tela.parentElement, w = p?.clientWidth, h = p?.clientHeight, d = Math.min(devicePixelRatio || 1, limite); if (!w || !h) return false;
     if (w !== largo || h !== alto || d !== R.getPixelRatio()) { largo = w; alto = h; R.setPixelRatio(d); R.setSize(w, h, false); } cam.aspect = w / h; cam.updateProjectionMatrix(); return true;
   }
   function fotogramma(dt, t) {
@@ -158,6 +170,8 @@ export function crea(tela, gl, avvisi) {
   const puo = () => nome && visibile && !document.hidden && tela.isConnected && !gl.isContextLost();
   function ciclo(ora) {
     giraCiclo = 0; if (!puo()) return;
+    // Piena definizione dello schermo; se il telefono non regge il ritmo per un paio di secondi si scende a 2x.
+    lenti = ora - t0 > 28 ? lenti + 1 : Math.max(0, lenti - 1); if (lenti > 60 && limite > 2) { limite = 2; misura(); }
     const dt = stringi((ora - t0) / 1000, 0, 0.05); t0 = ora; fotogramma(dt, ora / 1000);
     // Con "Riduci movimento" la scena è ferma: finito l'aggiornamento si smette di disegnare.
     if (!calmo() || presa || Math.abs(vel) > 0.02 || ora < fermoDa) giraCiclo = requestAnimationFrame(ciclo);
@@ -168,7 +182,7 @@ export function crea(tela, gl, avvisi) {
   document.addEventListener('visibilitychange', sveglia); riduci.addEventListener('change', sveglia);
 
   // ---------- Gesti: lo scorrimento verticale resta al browser (touch-action in app.css) ----------
-  tela.addEventListener('pointerdown', (e) => { if (!e.isPrimary || e.button || nome === 'seduta' || dati.sfoglia) return; presa = { x: e.clientX, y: e.clientY, u: e.clientX, g: rot, r: giroA, t: e.timeStamp, s: 0, v: 0, m: 0 }; vel = 0; meta = null; tela.setPointerCapture(e.pointerId); sveglia(); });
+  tela.addEventListener('pointerdown', (e) => { if (!e.isPrimary || e.button || nome === 'seduta' || dati.sfoglia) return; presa = { x: e.clientX, y: e.clientY, u: e.clientX, g: rot, r: giroA, c: corsa, t: e.timeStamp, s: 0, v: 0, m: 0 }; vel = 0; meta = null; tela.setPointerCapture(e.pointerId); sveglia(); });
   tela.addEventListener('pointermove', (e) => {
     if (!presa || !e.isPrimary) return;
     const d = e.clientX - presa.u, dt = Math.max(1, e.timeStamp - presa.t), tot = e.clientX - presa.x; presa.u = e.clientX; presa.t = e.timeStamp; presa.m = Math.max(presa.m, Math.hypot(tot, e.clientY - presa.y));
