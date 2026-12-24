@@ -1,11 +1,13 @@
 // Allenamento: scelta della seduta, seduta in corso, storico, editor della scheda, archivio.
-import { S, salva, salvaKv, elimina, concludiSeduta } from '../stato.js';
+import { S, salva, salvaKv, elimina, concludiSeduta, foto } from '../stato.js';
 import { html, num, perCampo, numeroTra, giorno, dataRelativa, dataLunga, dataBreve, durata, perDataOra, nuovoId, copia, piuGiorni, giorniTra, leggiDurata, perDurata } from '../util.js';
-import { GRUPPI, PROGRAMMA_3, volumeTesto, seriePerSeduta, prossimaSeduta, sostituzioni } from '../scheda.js';
+import { GRUPPI, PROGRAMMA_3, volumeTesto, seriePerSeduta, prossimaSeduta, sostituzioni, nomeEs, nomeAllenamento } from '../scheda.js';
 import * as P from '../progressione.js';
 import { CARDIO_SEDUTA, testoCardio, AVVISO_MEDICO } from '../cardio.js';
 import { azioni, campi, viste, vai, disegna, aggiorna, apriFoglio, chiudiFoglio, ridisegnaFoglio, conferma, messaggio, vuoto, riga, segmenti, campoTesto, rotta } from '../ui.js';
 import { icona } from '../icone.js';
+import { disegno } from '../disegni.js';
+import { in3d, palco, aggiornaPalco } from '../3d/palco.js';
 import { miniatura, apriEsercizio } from './esercizio.js';
 import { rimbalzo, scoppio } from '../effetti.js';
 
@@ -19,7 +21,7 @@ export function suggerimentoAperto(id) {
   if (!st[0]) return null;
   const sug = P.suggerimento({ scatto: 2.5, ...es }, st);
   if (!sug || S.kv.prossimi[id]?.sedutaId === st[0].sedutaId) return null;
-  return { ...sug, id, nome: es.nome, sedutaId: st[0].sedutaId };
+  return { ...sug, id, nome: nomeEs(es), sedutaId: st[0].sedutaId };
 }
 const testoSug = (s, q) => ({
   aumenta: () => `${q} prova ${num(s.kg, 3)} kg (ora ${num(s.da, 3)}), ripartendo da ${s.rip} ripetizioni.`,
@@ -60,10 +62,29 @@ export async function iniziaSeduta(tipo) {
   const s = S.kv.scheda.find((x) => x.id === tipo), leggera = P.leggeraAttiva(S.kv.leggera), ora = Date.now();
   if (!s?.esercizi.length) return messaggio('Questa seduta non ha esercizi. Aggiungili dalla scheda.');
   salvaKv('bozza', { id: nuovoId(), tipo, nome: s.nome, giorno: giorno(), inizio: ora, fine: null, leggera, note: '', riscaldamento: false, cardio: null, esercizi: s.esercizi.map((e) => voceDa(e, leggera)) });
-  aperti = new Set([S.kv.bozza.esercizi[0].uid]); passi = [];
+  aperti = new Set([S.kv.bozza.esercizi[0].uid]); passi = []; scelta.tipo = null;
   vai('seduta');
 }
 azioni.inizia = (b, d) => { chiudiFoglio(); iniziaSeduta(d.tipo); };
+
+// ---------- Scelta in 3D: attrezzi a rotazione e schede da sfogliare ----------
+/** Allenamento scelto a mano: vale finché si inizia una seduta o si chiude l'app. */
+export const scelta = { tipo: null };
+const parti = (tipo) => html`<button class="btn primario" data-az="inizia" data-tipo="${tipo}" ${S.kv.bozza ? '' : html`aria-label="Inizia allenamento ${tipo}"`}>${S.kv.bozza ? `Riprendi ${S.kv.bozza.tipo}` : 'Inizia'}</button>`;
+/** Cambia l'attrezzo senza ridisegnare la pagina, così la rotazione non si interrompe e il fuoco resta sulla freccia. */
+function scegli(tipo) {
+  scelta.tipo = document.body.dataset.tipo = tipo; aggiornaPalco({ tipo });
+  const c = document.querySelector('.scelta3d .carta'); if (c) c.innerHTML = cartaScelta(tipo);
+}
+const cartaScelta = (t) => html`<div class="capo"><span class="pillola" aria-hidden="true">${t}</span><h2 aria-live="polite">${nomeAllenamento(t)}</h2></div><div class="due"><button class="btn" data-az="vai" data-a="allenamento/${t}" aria-label="Vedi gli esercizi dell'allenamento ${t}">Vedi esercizi</button>${parti(t)}</div>`;
+azioni.ruota = (b, d) => { const l = ['A', 'B', 'C']; scegli(l[(l.indexOf(document.body.dataset.tipo) + Number(d.v) + 3) % 3]); };
+const sceltaIn3d = (t) => html`<section class="scelta3d">${palco('allenamento', { tipo: t }, { scegli, apri: () => vai('allenamento/' + document.body.dataset.tipo) }, html`<button class="tondo prec" data-az="ruota" data-v="-1" aria-label="Allenamento precedente">${icona('sinistra')}</button><button class="tondo succ" data-az="ruota" data-v="1" aria-label="Allenamento successivo">${icona('destra')}</button>`)}<div class="carta blocco tono">${cartaScelta(t)}</div></section>`;
+function sfoglia(t) {
+  const s = S.kv.scheda.find((x) => x.id === t); scelta.tipo = t;
+  return { titolo: nomeAllenamento(t), tipo: t, indietro: 'allenamento', corpo: html`${palco('allenamento', { tipo: t, sfoglia: true })}
+    ${s.esercizi.length ? html`<div class="nastro" role="list" aria-label="Esercizi dell'allenamento ${t}">${s.esercizi.map((e) => { const mia = foto.get(e.id), d = disegno(e.id), n = nomeEs(e); return html`<article role="listitem"><button data-az="immagine" data-tipo="${t}" data-id="${e.id}" data-scheda="1" aria-label="Mostra come si esegue: ${n}">${mia ? html`<img class="mia" src="${mia.url}" alt="Foto tua: ${n}">` : d ? html`<img src="${d.file}" alt="${d.alt}" width="900" height="600">` : icona('pesi')}</button><div><h3>${n}</h3><p>${volumeTesto(e)}</p></div></article>`; })}</div>` : vuoto('pesi', 'Nessun esercizio', 'Aggiungili da Modifica la scheda.')}
+    ${parti(t)}` };
+}
 
 // ---------- Vista principale ----------
 export const avvisoLeggera = () => {
@@ -81,12 +102,15 @@ export function consigli(prossima) {
   return '';
 }
 const ultimaVolta = (tipo) => { const u = S.sedute.filter((s) => s.fine && s.tipo === tipo).sort((a, b) => b.inizio - a.inizio)[0]; return u ? `ultima: ${dataRelativa(u.giorno).toLowerCase()}` : 'mai svolta'; };
-viste.allenamento = () => {
-  const p = prossimaSeduta(S.sedute, S.kv.scheda), b = S.kv.bozza;
-  return { titolo: 'Allenamento', tipo: b?.tipo || p, corpo: html`
-    ${b ? html`<section class="scheda blocco tono"><div class="capo"><div><h2>Seduta ${b.tipo} in corso</h2><small>${b.nome} · ${P.serieFatte(b)} serie fatte</small></div>${pillola(b.tipo)}</div><button class="btn primario" data-az="vai" data-a="seduta">Riprendi</button></section>` : ''}
+viste.allenamento = (quale) => {
+  const p = prossimaSeduta(S.sedute, S.kv.scheda), b = S.kv.bozza, tre = in3d('attrezzi') && ['A', 'B', 'C'].every((k) => S.kv.scheda.some((s) => s.id === k));
+  if (quale && tre && /^[ABC]$/.test(quale)) return sfoglia(quale);
+  if (quale) { vai('allenamento', true); return null; }
+  const t = scelta.tipo || b?.tipo || p;
+  return { titolo: 'Allenamento', tipo: tre ? t : b?.tipo || p, corpo: html`
+    ${b ? html`<section class="scheda blocco tono"><div class="capo"><div><h2>${nomeAllenamento(b.tipo)} in corso</h2><small>${P.serieFatte(b)} serie fatte</small></div>${pillola(b.tipo)}</div><button class="btn primario" data-az="vai" data-a="seduta">Riprendi</button></section>` : ''}
     ${avvisoLeggera()}
-    <section class="scheda lista sedute">${S.kv.scheda.map((s) => html`<button class="riga ${s.id === p && !b ? 'prossima' : ''}" data-az="anteprima" data-tipo="${s.id}">${pillola(s.id)}<span class="cresci"><b>${s.nome}</b><small>${s.id === p ? 'Prossima · ' : ''}${s.esercizi.length} esercizi, ${seriePerSeduta(s)} serie · ${ultimaVolta(s.id)}</small></span>${icona('destra')}</button>`)}</section>
+    ${tre ? sceltaIn3d(t) : html`<section class="scheda lista sedute">${S.kv.scheda.map((s) => html`<button class="riga ${s.id === p && !b ? 'prossima' : ''}" data-az="anteprima" data-tipo="${s.id}">${pillola(s.id)}<span class="cresci"><b>${nomeAllenamento(s.id)}</b><small>${s.id === p ? 'Prossima · ' : ''}${s.esercizi.length} esercizi, ${seriePerSeduta(s)} serie · ${ultimaVolta(s.id)}</small></span>${icona('destra')}</button>`)}</section>`}
     <section class="scheda lista">
       ${riga('vai', { a: 'cardio' }, 'Cardio e corsa', 'Registra, importa, guida', 'destra', icona('corsa'))}
       ${riga('vai', { a: 'storico' }, 'Storico', S.sedute.length ? `${S.sedute.length} ${S.sedute.length === 1 ? 'seduta' : 'sedute'}` : 'Ancora nessuna seduta', 'destra', icona('storico'))}
@@ -96,15 +120,17 @@ viste.allenamento = () => {
 };
 azioni.anteprima = (b, d) => {
   const s = S.kv.scheda.find((x) => x.id === d.tipo);
-  apriFoglio(`Seduta ${s.id}`, () => html`<small>${s.nome}</small><div class="lista scheda">${s.esercizi.map((e) => html`<div class="riga">${miniatura(e.id, e.nome, { tipo: s.id, id: e.id })}<span class="cresci"><b>${e.nome}</b><small>${volumeTesto(e)}</small></span></div>`)}</div>
+  apriFoglio(nomeAllenamento(s.id), () => html`<div class="lista scheda">${s.esercizi.map((e) => html`<div class="riga">${miniatura(e.id, nomeEs(e), { tipo: s.id, id: e.id })}<span class="cresci"><b>${nomeEs(e)}</b><small>${volumeTesto(e)}</small></span></div>`)}</div>
     <button class="btn primario" data-az="inizia" data-tipo="${s.id}">${S.kv.bozza ? 'Vai alla seduta in corso' : 'Inizia'}</button>`);
 };
 
 /** Dalla seduta (uid) o dall'anteprima (tipo, id): in questo caso si può tornare all'elenco, nello stesso punto. */
 azioni.immagine = (b, d) => {
-  if (d.uid) { const v = voceDi(corrente(), d.uid); return apriEsercizio({ id: v.id, nome: v.nome, volume: volumeTesto({ ...v, serie: v.previste }), nota: v.notaTecnica }); }
-  const e = S.kv.scheda.find((x) => x.id === d.tipo).esercizi.find((x) => x.id === d.id), corpo = () => document.querySelector('.foglio-corpo'), y = corpo().scrollTop;
-  apriEsercizio({ id: e.id, nome: e.nome, volume: volumeTesto(e), nota: e.nota }, () => { azioni.anteprima(null, { tipo: d.tipo }); corpo().scrollTop = y; });
+  if (d.uid) { const v = voceDi(corrente(), d.uid); return apriEsercizio({ id: v.id, nome: nomeEs(v), volume: volumeTesto({ ...v, serie: v.previste }), nota: v.notaTecnica }); }
+  const e = S.kv.scheda.find((x) => x.id === d.tipo).esercizi.find((x) => x.id === d.id), voce = { id: e.id, nome: nomeEs(e), volume: volumeTesto(e), nota: e.nota };
+  if (d.scheda) return apriEsercizio(voce);
+  const corpo = () => document.querySelector('.foglio-corpo'), y = corpo().scrollTop;
+  apriEsercizio(voce, () => { azioni.anteprima(null, { tipo: d.tipo }); corpo().scrollTop = y; });
 };
 
 // ---------- Seduta (in corso o dallo storico) ----------
@@ -140,21 +166,22 @@ const serieTesto = (v) => {
 const riservaTesto = (r) => (r === null || r === undefined ? '' : ` · riserva ${r === 3 ? '3+' : r}`);
 
 function bloccoEsercizio(v, s, inSuper = false) {
+  const nome = nomeEs(v);
   const prec = P.storiaEsercizio(S.sedute, v.id).filter((x) => x.sedutaId !== s.id && (!s.fine || x.giorno <= s.giorno))[0];
   const aperto = aperti.has(v.uid), fatte = v.serie.filter((x) => x.fatta).length, ok = completa(v);
   const sug = !s.fine && aperto && !v.saltato && suggerimentoAperto(v.id), svolte = prec?.serie.filter((x) => x.fatta) || [];
   const classe = v.secondi ? 'sec' : v.carico ? '' : 'solo';
   return html`<${inSuper ? 'div' : 'section'} class="${inSuper ? 'superserie' : 'scheda es'} ${aperto ? 'aperto' : ''}" id="es-${v.uid}">
-    <div class="es-capo" ${inSuper ? html`style="margin-top:0"` : ''}>${miniatura(v.id, v.nome, { uid: v.uid })}<button data-az="apri" data-uid="${v.uid}" aria-expanded="${String(aperto)}"><h3>${v.nome}</h3><span class="riepilogo"><span class="stato ${ok && !v.saltato ? 'ok' : ''}">${ok && !v.saltato ? icona('spunta') : v.saltato ? '–' : fatte || ''}</span><small>${v.saltato ? 'Saltato oggi' : `${volumeTesto({ ...v, serie: v.previste })}${aperto ? '' : ` · ${fatte}/${v.serie.length}`}`}</small></span></button>
-    <button class="tondo" data-az="menuEs" data-uid="${v.uid}" aria-label="Opzioni per ${v.nome}">${icona('menu')}</button></div>
+    <div class="es-capo" ${inSuper ? html`style="margin-top:0"` : ''}>${miniatura(v.id, nome, { uid: v.uid })}<button data-az="apri" data-uid="${v.uid}" aria-expanded="${String(aperto)}"><h3>${nome}</h3><span class="riepilogo"><span class="stato ${ok && !v.saltato ? 'ok' : ''}">${ok && !v.saltato ? icona('spunta') : v.saltato ? '–' : fatte || ''}</span><small>${v.saltato ? 'Saltato oggi' : `${volumeTesto({ ...v, serie: v.previste })}${aperto ? '' : ` · ${fatte}/${v.serie.length}`}`}</small></span></button>
+    <button class="tondo" data-az="menuEs" data-uid="${v.uid}" aria-label="Opzioni per ${nome}">${icona('menu')}</button></div>
     ${!aperto ? '' : v.saltato ? html`<button class="btn" data-az="saltaEs" data-uid="${v.uid}">Riprendi l'esercizio</button>` : html`
-      ${v.sostituisce ? html`<small>Al posto di ${v.sostituisce}, solo per oggi</small>` : ''}
+      ${v.sostituisce ? html`<small>Al posto di ${nomeEs({ id: v.idOriginale, nome: v.sostituisce })}, solo per oggi</small>` : ''}
       <small>${prec ? html`Volta scorsa (${dataBreve(prec.giorno)}): <b style="color:var(--testo)">${serieTesto(prec)}</b>${riservaTesto(prec.riserva)}` : 'Prima volta: inserisci tu i valori.'}</small>
       ${prec?.nota ? html`<small>Nota della volta scorsa: ${prec.nota}</small>` : ''}
       ${sug ? schedaSug(sug, false) : ''}${v.dolore ? html`<div class="avviso stop">${icona('avviso')}<div>${P.MSG_DOLORE}</div></div>` : ''}
       ${v.notaTecnica ? html`<details><summary>${icona('giu')}Nota tecnica</summary><p class="det">${v.notaTecnica}</p></details>` : ''}
       <div class="serie testa ${classe}" aria-hidden="true"><small></small>${v.carico ? html`<small>kg</small>` : ''}<small>${v.perGamba ? 'rip. per gamba' : 'ripetizioni'}</small>${v.secondi ? html`<small>secondi</small>` : ''}<small>fatta</small></div>
-      ${v.serie.map((x, i) => { const p = svolte[i] || svolte.at(-1), n = `serie ${i + 1} di ${v.nome}`, d = html`data-uid="${v.uid}" data-i="${i}"`; return html`<div class="serie ${classe}"><b>${i + 1}</b>
+      ${v.serie.map((x, i) => { const p = svolte[i] || svolte.at(-1), n = `serie ${i + 1} di ${nome}`, d = html`data-uid="${v.uid}" data-i="${i}"`; return html`<div class="serie ${classe}"><b>${i + 1}</b>
         ${v.carico ? html`<input inputmode="decimal" enterkeyhint="next" autocomplete="off" data-campo="serie" data-k="kg" ${d} value="${perCampo(x.kg)}" placeholder="–" aria-label="Chili, ${n}">` : ''}
         <input inputmode="numeric" enterkeyhint="done" autocomplete="off" data-campo="serie" data-k="rip" ${d} value="${perCampo(x.rip)}" placeholder="${v.obiettivo?.rip ?? p?.rip ?? v.min}" aria-label="Ripetizioni, ${n}">
         ${v.secondi ? html`<input inputmode="numeric" enterkeyhint="done" autocomplete="off" data-campo="serie" data-k="sec" ${d} value="${perCampo(x.sec)}" placeholder="${v.obiettivo?.sec ?? p?.sec ?? '–'}" aria-label="Secondi, ${n}">` : ''}
@@ -182,8 +209,10 @@ viste.seduta = () => {
   cambia(s.id);
   if (!s.esercizi.some((v) => aperti.has(v.uid))) { const v = s.esercizi.find((x) => !completa(x)); if (v) apriVoce(s, v.uid); }
   const tot = s.esercizi.filter((v) => !v.saltato).reduce((t, v) => t + v.serie.length, 0), f = P.serieFatte(s), c = CARDIO_SEDUTA[s.tipo];
-  return { titolo: `Seduta ${s.tipo}`, tipo: s.tipo, indietro: 'allenamento', senzaBarra: true, destra: html`${bottoneAnnulla()}<button class="tondo" data-az="menuSeduta" aria-label="Opzioni della seduta">${icona('menu')}</button>`, corpo: html`
-    <div class="avanza"><div class="capo" style="margin-bottom:8px"><small>${s.nome}${s.leggera ? ' · settimana leggera' : ''}</small><small>${f} di ${tot} serie</small></div><div class="traccia" role="progressbar" aria-label="Serie fatte" aria-valuemin="0" aria-valuenow="${f}" aria-valuemax="${tot}"><i style="width:${tot ? (f / tot) * 100 : 0}%"></i></div></div>
+  const tre = in3d('attrezzi'), av = P.avanzamento(s), leggera = s.leggera ? ' · settimana leggera' : '';
+  return { titolo: nomeAllenamento(s.tipo), stretto: true, tipo: s.tipo, indietro: 'allenamento', senzaBarra: true, destra: html`${bottoneAnnulla()}<button class="tondo" data-az="menuSeduta" aria-label="Opzioni della seduta">${icona('menu')}</button>`, corpo: html`
+    ${tre ? palco('seduta', { id: s.id, tipo: s.tipo, ...av }) : ''}
+    <div class="avanza"><div class="capo" style="margin-bottom:8px">${tre ? html`<span class="medio">${av.fatti} di ${av.totale}<span class="nascosto"> esercizi completati</span></span><small>${f} di ${tot} serie${leggera}</small>` : html`<small>${nomeAllenamento(s.tipo)}${leggera}</small><small>${f} di ${tot} serie</small>`}</div><div class="traccia" role="progressbar" aria-label="Serie fatte" aria-valuemin="0" aria-valuenow="${f}" aria-valuemax="${tot}"><i style="width:${tot ? (f / tot) * 100 : 0}%"></i></div></div>
     <label class="scheda minore opzione" style="flex-direction:row;padding-block:8px"><input type="checkbox" data-campo="riscaldamento" ${s.riscaldamento ? html`checked` : ''}><span class="cresci"><b>Riscaldamento</b><small>5 minuti facili prima dei pesi</small></span></label>
     ${corpoSeduta(s)}
     ${c ? html`<section class="scheda"><div class="capo"><div><h3>${c.titolo}</h3><small>Dopo i pesi, massimo 15 minuti</small></div>${s.cardio ? html`<span class="stato ok">${icona('spunta')}</span>` : ''}</div><p class="det">${testoCardio(s.tipo, S.kv.cardioStato)}</p>${s.cardio ? html`<small>${durata(s.cardio.durata)}${s.cardio.sforzo ? ` · sforzo ${s.cardio.sforzo} su 10` : ''}${s.cardio.kmh ? ` · ${num(s.cardio.kmh)} km/h` : ''}</small>` : ''}<button class="btn" data-az="cardioSeduta">${s.cardio ? 'Modifica cardio' : 'Registra cardio'}</button></section>` : ''}
@@ -239,7 +268,7 @@ campi.riscaldamento = (c, d, t) => { if (t !== 'change') return; const s = corre
 
 azioni.menuEs = (b, d) => {
   const v = voceDi(corrente(), d.uid);
-  apriFoglio(v.nome, () => html`<div class="scheda lista">
+  apriFoglio(nomeEs(v), () => html`<div class="scheda lista">
     ${riga('saltaEs', { uid: d.uid }, v.saltato ? "Riprendi l'esercizio" : 'Salta solo per oggi', '', 'destra', icona('annulla'))}
     ${riga('sostituisci', { uid: d.uid }, 'Sostituisci solo per oggi', '', 'destra', icona('scambia'))}
     ${riga('notaAggiungi', { uid: d.uid }, 'Aggiungi una nota', '', 'destra', icona('modifica'))}
@@ -324,8 +353,8 @@ function dettaglio(id) {
   if (!s) { vai('storico', true); return null; }
   cambia(id);
   const c = S.cardio.filter((x) => x.sedutaId === id);
-  return { titolo: `Seduta ${s.tipo}`, tipo: s.tipo, indietro: 'storico', destra: bottoneAnnulla(), corpo: html`
-    <section class="scheda blocco tono"><div class="capo"><div><h3>${dataLunga(s.giorno)}</h3><small>${s.nome}${s.leggera ? ' · settimana leggera' : ''}</small></div>${pillola(s.tipo)}</div>
+  return { titolo: nomeAllenamento(s.tipo), stretto: true, tipo: s.tipo, indietro: 'storico', destra: bottoneAnnulla(), corpo: html`
+    <section class="scheda blocco tono"><div class="capo"><div><h3>${dataLunga(s.giorno)}</h3>${s.leggera ? html`<small>Settimana leggera</small>` : ''}</div>${pillola(s.tipo)}</div>
       <div class="valori"><div><span class="medio">${durata((s.fine - s.inizio) / 1000)}</span><small>durata</small></div><div><span class="medio">${P.serieFatte(s)}</span><small>serie</small></div><div><span class="medio">${num(P.volume(s), 0)}</span><small>kg di volume</small></div></div>
       ${c.map((x) => html`<small>Cardio: ${durata(x.durata)}${x.sforzo ? `, sforzo ${x.sforzo} su 10` : ''}</small>`)}
       <div class="due"><button class="btn" data-az="dataSeduta">${icona('modifica')}Durata</button><button class="btn" data-az="pdfSeduta" data-id="${id}">${icona('condividi')}PDF</button></div></section>
@@ -358,9 +387,9 @@ viste.scheda = () => {
   const s = S.kv.scheda.find((x) => x.id === schedaAperta) || S.kv.scheda[0];
   return { titolo: 'Scheda', indietro: 'allenamento', destra: html`<button class="tondo" data-az="annullaScheda" aria-label="Annulla ultima modifica" ${schedaPrec.length ? '' : html`disabled style="opacity:.4"`}>${icona('annulla')}</button>`, corpo: html`
     ${segmenti('schedaTab', S.kv.scheda.map((x) => [x.id, x.id]), s.id, 'Seduta')}
-    <div class="capo"><div><h2>${s.nome}</h2><small>${s.esercizi.length} esercizi, ${seriePerSeduta(s)} serie. Le modifiche valgono dalla prossima seduta e non cambiano lo storico.</small></div></div>
-    ${s.esercizi.length ? html`<section class="scheda lista">${s.esercizi.map((e, i) => html`<div class="riga" style="gap:0"><button class="cresci" data-az="editEs" data-id="${e.id}"><b>${e.nome}</b><small>${volumeTesto(e)} · ${GRUPPI[e.gruppo]}${e.superserie ? ' · superserie' : ''}</small></button>
-      <button class="tondo" data-az="sposta" data-i="${i}" data-v="-1" aria-label="Sposta su ${e.nome}" ${i ? '' : html`disabled style="opacity:.3"`}>${icona('su')}</button><button class="tondo" data-az="sposta" data-i="${i}" data-v="1" aria-label="Sposta giù ${e.nome}" ${i < s.esercizi.length - 1 ? '' : html`disabled style="opacity:.3"`}>${icona('giu')}</button></div>`)}</section>` : vuoto('pesi', 'Nessun esercizio', 'Aggiungi il primo esercizio di questa seduta.')}
+    <div class="capo"><div><h2>${nomeAllenamento(s.id)}</h2><small>${s.esercizi.length} esercizi, ${seriePerSeduta(s)} serie. Le modifiche valgono dalla prossima seduta e non cambiano lo storico.</small></div></div>
+    ${s.esercizi.length ? html`<section class="scheda lista">${s.esercizi.map((e, i) => html`<div class="riga" style="gap:0"><button class="cresci" data-az="editEs" data-id="${e.id}"><b>${nomeEs(e)}</b><small>${volumeTesto(e)} · ${GRUPPI[e.gruppo]}${e.superserie ? ' · superserie' : ''}</small></button>
+      <button class="tondo" data-az="sposta" data-i="${i}" data-v="-1" aria-label="Sposta su ${nomeEs(e)}" ${i ? '' : html`disabled style="opacity:.3"`}>${icona('su')}</button><button class="tondo" data-az="sposta" data-i="${i}" data-v="1" aria-label="Sposta giù ${nomeEs(e)}" ${i < s.esercizi.length - 1 ? '' : html`disabled style="opacity:.3"`}>${icona('giu')}</button></div>`)}</section>` : vuoto('pesi', 'Nessun esercizio', 'Aggiungi il primo esercizio di questa seduta.')}
     <button class="btn primario" data-az="editEs">${icona('piu')}Aggiungi esercizio</button><button class="btn" data-az="pdfScheda">${icona('condividi')}Esporta la scheda in PDF</button>` };
 };
 azioni.schedaTab = (b, d) => { schedaAperta = d.v; disegna(); };
@@ -369,7 +398,7 @@ azioni.editEs = (b, d) => {
   const s = S.kv.scheda.find((x) => x.id === schedaAperta), i = s.esercizi.findIndex((x) => x.id === d.id), e = s.esercizi[i] || { nome: '', gruppo: 'petto', serie: 3, min: 8, max: 12, scatto: 2.5, carico: true, nota: '' };
   const spunta = (nome, si, testo) => html`<label class="opzione"><input type="checkbox" name="${nome}" ${si ? html`checked` : ''}><span>${testo}</span></label>`;
   const conPrec = i > 0 && e.superserie && s.esercizi[i - 1].superserie === e.superserie;
-  apriFoglio(i < 0 ? 'Nuovo esercizio' : 'Modifica esercizio', () => html`<form data-invio="salvaEs" data-id="${d.id || ''}">${campoTesto('nome', 'Nome', e.nome, { modo: 'text' })}
+  apriFoglio(i < 0 ? 'Nuovo esercizio' : 'Modifica esercizio', () => html`<form data-invio="salvaEs" data-id="${d.id || ''}">${campoTesto('nome', 'Nome', nomeEs(e), { modo: 'text' })}
     <label class="campo"><span>Gruppo muscolare</span><select name="gruppo">${Object.entries(GRUPPI).map(([k, t]) => html`<option value="${k}" ${k === e.gruppo ? html`selected` : ''}>${t}</option>`)}</select></label>
     <div class="tre">${campoTesto('serie', 'Serie', e.serie, { modo: 'numeric' })}${campoTesto('min', 'Rip. min', e.min, { modo: 'numeric' })}${campoTesto('max', 'Rip. max', e.max, { modo: 'numeric' })}</div>
     <div class="due">${campoTesto('scatto', 'Scatto minimo', perCampo(e.scatto), { unita: 'kg' })}${campoTesto('secondi', 'Tenuta massima', perCampo(e.secondi), { modo: 'numeric', unita: 's', segnaposto: 'nessuna' })}</div>

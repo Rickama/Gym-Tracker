@@ -11,7 +11,7 @@ export const suErrore = (f) => { segnalaErrore = f; };
 const iniziali = () => ({
   profilo: null, obiettivi: { quota: null, adeguamento: 0, kcalManuali: null, proteineManuali: null, dal: null },
   scheda: schedaIniziale(), bozza: null, preferiti: [], completi: [], prossimi: {}, cicloInizio: null, leggera: null,
-  cardioStato: { cyclette: { fase: 0, dal: null }, corsa: { fase: 0, dal: null }, kmh: kmhIniziale }, ultimoBackup: null, promemoria: null, grafica: 'elettrica',
+  cardioStato: { cyclette: { fase: 0, dal: null }, corsa: { fase: 0, dal: null }, kmh: kmhIniziale }, ultimoBackup: null, promemoria: null, grafica: 'elettrica', grafica3d: { attrezzi: true, corpo: true, shaker: true },
 });
 function carica(dati) {
   for (const n of Object.keys(ARCHIVI)) if (n !== 'kv') S[n] = dati[n];

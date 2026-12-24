@@ -1,0 +1,1 @@
+corpo.json: manichino derivato dalla mesh di base e dai morph di MakeHuman, distribuiti con licenza CC0 1.0 (pubblico dominio), poi modellato e semplificato per questo progetto.

@@ -1,6 +1,6 @@
 // PDF di una seduta e della scheda. jsPDF si carica solo quando serve.
 import { num, dataLunga, giorno, durata, passo } from './util.js';
-import { GRUPPI, volumeTesto, seriePerSeduta } from './scheda.js';
+import { GRUPPI, volumeTesto, seriePerSeduta, nomeAllenamento, nomeEs } from './scheda.js';
 import { volume, serieFatte } from './progressione.js';
 import { TIPI } from './cardio.js';
 import { condividi } from './condividi.js';
@@ -28,9 +28,9 @@ async function documento(titolo, sotto) {
   return api;
 }
 export async function pdfSeduta(s, cardio) {
-  const d = await documento(`Seduta ${s.tipo} - ${s.nome}`, `${dataLunga(s.giorno)} · ${durata((s.fine - s.inizio) / 1000)} · ${serieFatte(s)} serie · volume ${num(volume(s), 0)} kg`);
+  const d = await documento(nomeAllenamento(s.tipo), `${dataLunga(s.giorno)} · ${durata((s.fine - s.inizio) / 1000)} · ${serieFatte(s)} serie · volume ${num(volume(s), 0)} kg`);
   for (const v of s.esercizi) {
-    d.spazio(18); d.linea(); d.testo(v.nome, { dim: 11.5, grassetto: true, dopo: 0.5 });
+    d.spazio(18); d.linea(); d.testo(nomeEs(v), { dim: 11.5, grassetto: true, dopo: 0.5 });
     if (v.saltato) { d.testo('Saltato', { colore: 110 }); continue; }
     d.testo(`Previste: ${volumeTesto({ ...v, serie: v.previste })}${v.riserva === null ? '' : ` · riserva ${v.riserva === 3 ? '3+' : v.riserva}`}`, { dim: 9, colore: 110 });
     const f = v.serie.filter((x) => x.fatta);
@@ -44,8 +44,8 @@ export async function pdfSeduta(s, cardio) {
 export async function pdfScheda(scheda) {
   const d = await documento('Scheda di allenamento', `Aggiornata al ${dataLunga(giorno())}`);
   for (const s of scheda) {
-    d.titolo(`${s.id} - ${s.nome} (${seriePerSeduta(s)} serie)`, s.id);
-    s.esercizi.forEach((e, i) => { d.spazio(12); d.testo(`${i + 1}. ${e.nome}: ${volumeTesto(e)}${e.superserie ? ' (superserie)' : ''}`, { grassetto: true, dopo: 0.3 }); d.testo(`${GRUPPI[e.gruppo]}${e.nota ? `. ${e.nota}` : ''}`, { dim: 9, colore: 100, x: 5 }); });
+    d.titolo(`${nomeAllenamento(s.id)} (${seriePerSeduta(s)} serie)`, s.id);
+    s.esercizi.forEach((e, i) => { d.spazio(12); d.testo(`${i + 1}. ${nomeEs(e)}: ${volumeTesto(e)}${e.superserie ? ' (superserie)' : ''}`, { grassetto: true, dopo: 0.3 }); d.testo(`${GRUPPI[e.gruppo]}${e.nota ? `. ${e.nota}` : ''}`, { dim: 9, colore: 100, x: 5 }); });
   }
   return condividi(d.doc.output('blob'), `scheda-${giorno()}.pdf`);
 }

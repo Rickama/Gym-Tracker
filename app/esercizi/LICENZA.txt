@@ -1,0 +1,2 @@
+Immagini degli esercizi generate per Gym Tracker.
+Modello del corpo: MakeHuman (makehumancommunity.org), risorse grafiche rilasciate con licenza CC0 1.0.

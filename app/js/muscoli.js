@@ -1,5 +1,5 @@
 // Icone dei gruppi muscolari: parte del corpo in trasparenza, muscolo pieno. Disegni originali.
-import { GRUPPI } from './scheda.js';
+import { nomeAllenamento } from './scheda.js';
 import { fidato, html } from './util.js';
 
 const specchio = (d) => `<path d="${d}"/><path d="${d}" transform="matrix(-1 0 0 1 48 0)"/>`;
@@ -22,5 +22,5 @@ const F = {
 export const gruppiDi = (s) => [...new Set(s.esercizi.map((e) => e.gruppo))].filter((g) => F[g]);
 export const muscoli = (s) => {
   const g = gruppiDi(s);
-  return html`<h2 class="nascosto">${s.nome}: ${g.map((x) => GRUPPI[x]).join(', ')}</h2><div class="muscoli" style="--n:${Math.min(5, Math.max(4, g.length))}" aria-hidden="true">${g.map((x) => fidato(`<span data-gruppo="${x}"><svg viewBox="0 0 48 48"><g opacity=".3">${F[x][0]}</g>${F[x][1]}</svg></span>`))}</div>`;
+  return html`<h2 class="nascosto">${nomeAllenamento(s.id)}</h2><div class="muscoli" style="--n:${Math.min(5, Math.max(4, g.length))}" aria-hidden="true">${g.map((x) => fidato(`<span data-gruppo="${x}"><svg viewBox="0 0 48 48"><g opacity=".3">${F[x][0]}</g>${F[x][1]}</svg></span>`))}</div>`;
 };

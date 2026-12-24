@@ -7,6 +7,7 @@ import { azioni, campi, viste, disegna, apriFoglio, chiudiFoglio, ridisegnaFogli
 import { icona } from '../icone.js';
 import { piano, vociDi } from '../piano.js';
 import { resta } from './oggi.js';
+import { in3d, palco } from '../3d/palco.js';
 import * as OFF from '../off.js';
 
 export const PASTI = { colazione: 'Colazione', spuntino1: 'Spuntino mattina', pranzo: 'Pranzo', spuntino2: 'Spuntino pomeriggio', cena: 'Cena' };
@@ -23,6 +24,7 @@ viste.cibo = () => {
   const semi = S.diario.some((v) => v.giorno > piuGiorni(g, -7) && v.giorno <= g && /\b(noci|lino|chia)\b/i.test(v.nome));
   return { titolo: 'Cibo', corpo: html`
     <div class="capo" style="margin:-4px -8px 0"><button class="tondo" style="flex:none" data-az="ciboGiorno" data-v="-1" aria-label="Giorno precedente">${icona('sinistra')}</button><h2 style="text-align:center;flex:1">${dataRelativa(g)}</h2><button class="tondo" data-az="ciboGiorno" data-v="1" aria-label="Giorno successivo">${icona('destra')}</button></div>
+    ${g === giorno() && in3d('shaker') ? html`${palco('shaker', { grammi: t.p, obiettivo: p.proteine })}<p class="nascosto">Shaker: ${num(t.p, 0)} g di proteine su ${num(p.proteine, 0)}</p>` : ''}
     <section class="scheda nutri blocco"><div class="valori">${resta(p.kcal, t.kcal, 'kcal', 'kcal')}${resta(p.proteine, t.p, 'g di proteine', 'g', 't2')}</div>
       ${incompleti ? html`<small>${incompleti === 1 ? '1 voce non ha' : `${incompleti} voci non hanno`} le calorie: il totale è incompleto.</small>` : ''}
       <details><summary>${icona('giu')}Carboidrati, grassi e fibre</summary><table>${[['Carboidrati', t.c, p.carboidrati], ['Grassi', t.g, p.grassi], ['Fibre', t.f, p.fibre]].map(([n, a, b]) => html`<tr><td>${n}</td><td>${num(a, 0)} di ${num(b, 0)} g</td></tr>`)}</table>${semi ? '' : html`<p class="det" style="margin-top:8px">Non mangiando pesce, noci e semi di lino o di chia sono una fonte vegetale di omega 3.</p>`}</details></section>

@@ -9,6 +9,12 @@ export const GRUPPI = {
 const e = (id, nome, gruppo, serie, min, max, nota, extra = {}) =>
   ({ id, nome, gruppo, serie, min, max, nota, carico: true, scatto: 2.5, ...extra });
 
+const SQUAT = ['Dumbbell squat', 'Goblet squat con kettlebell'];
+/** Nome da mostrare. Il goblet squat può essere salvato con il nome di prima: cambia solo ciò che si vede, i dati restano. */
+export const nomeEs = (x) => (x.id === 'dumbbell-squat' && x.nome === SQUAT[0] ? SQUAT[1] : x.nome);
+/** Gli allenamenti si chiamano solo con la lettera; il nome salvato nei dati non si mostra. */
+export const nomeAllenamento = (tipo) => `Allenamento ${tipo}`;
+
 const SCHEDA = [
   { id: 'A', nome: 'Petto e spalle', esercizi: [
     e('panca-inclinata', 'Distensioni su panca inclinata', 'petto', 4, 8, 12, 'Scapole ferme, discesa controllata'),
@@ -31,7 +37,7 @@ const SCHEDA = [
     e('curl-polsi', 'Curl dei polsi', 'avambracci', 3, 12, 15, 'Avambracci appoggiati, movimento lento', { superserie: 'avambracci' }),
   ] },
   { id: 'C', nome: 'Gambe, richiamo petto, tricipiti', esercizi: [
-    e('dumbbell-squat', 'Dumbbell squat', 'quadricipiti', 3, 8, 12, 'Piedi stabili, schiena neutra'),
+    e('dumbbell-squat', SQUAT[1], 'quadricipiti', 3, 8, 12, 'Piedi stabili, schiena neutra'),
     e('leg-curl', 'Leg curl', 'femorali', 4, 8, 12, 'Ritorno in 2-3 secondi'),
     e('leg-extension', 'Leg extension', 'quadricipiti', 2, 12, 15, 'Salita controllata, senza colpi'),
     e('affondi', 'Affondi frontali con manubri', 'quadricipiti', 2, 10, 12, 'Busto stabile', { perGamba: true }),
@@ -69,7 +75,7 @@ export const vietato = (nome) => /stacc\w*\s+(\w+\s+)?r[ou]m|romanian/.test(norm
 
 export function sostituzioni(es, scheda, giaPresenti = []) {
   const tutti = [
-    ...scheda.flatMap((s) => s.esercizi.map((x) => ({ id: x.id, nome: x.nome, gruppo: x.gruppo, carico: x.carico, scatto: x.scatto, nota: x.nota }))),
+    ...scheda.flatMap((s) => s.esercizi.map((x) => ({ id: x.id, nome: nomeEs(x), gruppo: x.gruppo, carico: x.carico, scatto: x.scatto, nota: x.nota }))),
     ...ALTRI.map(([id, nome, gruppo, carico = true]) => ({ id, nome, gruppo, carico, scatto: 2.5, nota: '' })),
   ];
   const visti = new Set([es.id, ...giaPresenti]);

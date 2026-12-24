@@ -1,5 +1,5 @@
 // Regole di progressione. Producono solo suggerimenti: nessuna modifica automatica.
-import { somma, giorno, giorniTra, arrotonda } from './util.js';
+import { somma, giorno, giorniTra, piuGiorni, arrotonda } from './util.js';
 
 const valide = (v) => v.serie.filter((s) => s.fatta && s.rip !== null);
 
@@ -84,3 +84,15 @@ export function serieGruppoTra(sedute, dal, al) {
     for (const v of s.esercizi) if (!v.saltato) o[v.gruppo] = (o[v.gruppo] || 0) + v.serie.filter((x) => x.fatta).length;
   return o;
 }
+/** Per ogni gruppo: serie degli ultimi 7 giorni, oggi compreso, serie previste dalla scheda in una settimana ed esercizi (quelli della scheda, poi gli altri svolti). */
+export function settimanaMuscoli(sedute, scheda, gruppi, oggi = giorno()) {
+  const dal = piuGiorni(oggi, -6), fatte = serieGruppoTra(sedute, dal, oggi), svolti = sedute.filter((s) => s.fine && s.giorno >= dal && s.giorno <= oggi).flatMap((s) => s.esercizi.filter((v) => !v.saltato && v.serie.some((x) => x.fatta)));
+  return Object.fromEntries(gruppi.map((g) => {
+    const della = scheda.flatMap((s) => s.esercizi).filter((e) => e.gruppo === g), n = fatte[g] || 0, previste = somma(della, (e) => e.serie), voci = new Map();
+    for (const e of [...della, ...svolti.filter((v) => v.gruppo === g)]) if (!voci.has(e.id)) voci.set(e.id, e);
+    return [g, { fatte: n, previste, livello: previste ? Math.min(1, n / previste) : n ? 1 : 0, esercizi: [...voci.values()] }];
+  }));
+}
+/** Esercizi completati su quelli da fare oggi: i saltati non contano. */
+export const esercizioFatto = (v) => !v.saltato && v.serie.length > 0 && v.serie.every((x) => x.fatta);
+export const avanzamento = (s) => ({ fatti: s.esercizi.filter(esercizioFatto).length, totale: s.esercizi.filter((v) => !v.saltato).length });

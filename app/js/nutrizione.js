@@ -107,3 +107,5 @@ export function mediaMobile(misure, giorni = 7) {
   const p = misure.filter((m) => m.peso).sort((a, b) => (a.giorno < b.giorno ? -1 : 1));
   return p.map((m) => { const da = piuGiorni(m.giorno, 1 - giorni); return { giorno: m.giorno, y: media(p.filter((x) => x.giorno >= da && x.giorno <= m.giorno).map((x) => x.peso)) }; });
 }
+/** Riempimento dello shaker, da 0 a 1: oltre l'obiettivo resta pieno. */
+export const livelloShaker = (grammi, obiettivo) => (obiettivo > 0 ? Math.min(1, Math.max(0, grammi / obiettivo)) : 0);
