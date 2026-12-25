@@ -56,7 +56,7 @@ Per cambiare la struttura dei dati aggiungi una funzione in coda a `MIGRAZIONI` 
 
 ## Grafica 3D
 
-In Impostazioni ci sono tre interruttori (Attrezzi, Corpo, Shaker), salvati in `grafica3d` e inclusi nel backup; se la voce manca sono accesi. Con un interruttore spento, senza WebGL 2 o se il contesto si perde e non torna, la schermata usa la versione senza 3D. Il disegno si ferma quando il modello non è visibile o l'app è in secondo piano; con "Riduci movimento" non ci sono oscillazioni. La definizione è quella dello schermo, fino a 3x; se il telefono rallenta scende a 2x.
+In Impostazioni ci sono tre interruttori (Attrezzi, Corpo, Shaker), salvati in `grafica3d` e inclusi nel backup; se la voce manca sono accesi. Con un interruttore spento, senza WebGL 2 o se il contesto si perde e non torna, la schermata usa la versione senza 3D. Il disegno si ferma quando il modello non è visibile, quando l'app è in secondo piano e dopo circa 8 secondi senza tocchi né dati nuovi, e riparte al primo tocco. Tra Oggi, Allenamento e seduta l'attrezzo scelto continua dal punto in cui si trovava (`collega` in `motore.js`), senza coprire i comandi; con "Riduci movimento" non ci sono oscillazioni. La definizione è quella dello schermo, fino a 3x; se il telefono rallenta scende a 2x.
 
 ## Prove
 

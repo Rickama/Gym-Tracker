@@ -559,6 +559,35 @@ prova('3D: in Oggi si cambia allenamento scorrendo o con le frecce, non durante 
   await inizio.click(); await p.waitForSelector('h1:text("Allenamento B")'); await vai(p, 'oggi'); await pronto(p); assert.equal(await p.locator('.oggi3d .prec').count(), 0); await p.waitForTimeout(400); await trascina(p, -130); assert.equal(await inizio.getAttribute('aria-label'), 'Riprendi allenamento B'); assert.equal(kv(await leggiDb(p), 'bozza').tipo, 'B');
   await a.fine();
 });
+prova('3D: a riposo smette di disegnare e riparte al tocco', async () => {
+  const a = await ambiente(); await spia(a.ctx); const p = await a.apri(); await primoAvvio(p, true);
+  for (const v of ['oggi', 'cibo', 'progressi']) {
+    await vai(p, v); await pronto(p); assert.ok(await disegni(p) > 0, v + ': in uso si muove'); let n = 1; for (let i = 0; i < 25 && n; i++) n = await disegni(p); assert.equal(n, 0, v + ': a riposo è fermo');
+    await trascina(p, 30); assert.ok(await disegni(p) > 0, v + ': riparte');
+  }
+  await a.fine();
+});
+prova('3D: passaggio tra le schermate senza bloccare i tocchi né la registrazione delle serie', async () => {
+  const a = await ambiente({ width: 375, height: 667 }), p = await a.apri(); await primoAvvio(p, true); await pronto(p); const stile = () => p.evaluate(() => document.querySelector('.palco canvas').style.transform), largo = () => p.evaluate(() => document.documentElement.scrollWidth);
+  // Avanti e indietro senza aspettare: ogni passaggio parte da dove si trova l'altro e alla fine il canvas torna al suo posto.
+  for (const v of ['allenamento', 'oggi', 'allenamento', 'oggi']) { await p.evaluate((v) => { location.hash = v; }, v); await p.waitForSelector('.palco-' + v); await p.waitForTimeout(60); assert.equal(await largo(), 375); }
+  await p.waitForFunction(() => !document.querySelector('.palco canvas').style.transform);
+  // Subito dopo l'inizio, con il bilanciere ancora in movimento, si scrivono i kg e si spunta la serie.
+  const durante = await p.evaluate(async () => {
+    document.querySelector('.oggi3d [data-az=inizia]').click(); while (!document.querySelector('.palco-seduta canvas')) await new Promise((r) => setTimeout(r, 5));
+    const k = document.querySelector('.palco canvas'), q = document.querySelector('.avanza').getBoundingClientRect(), sotto = [0.1, 0.5, 0.9].map((x) => document.elementFromPoint(q.left + q.width * x, q.top + q.height / 2)); return { si: k.style.transform, coperto: sotto.includes(k), largo: document.documentElement.scrollWidth };
+  });
+  assert.match(durante.si, /translateY/); assert.equal(durante.coperto, false, 'il canvas non copre ciò che si tocca'); assert.equal(durante.largo, 375);
+  const e = p.locator('section.es').first(); await e.locator('[data-k=kg]').first().fill('22.5'); await e.locator('[data-k=kg]').first().blur(); await e.locator('.spunta').first().click(); const b = kv(await leggiDb(p), 'bozza').esercizi[0].serie[0]; assert.deepEqual([b.kg, b.fatta], [22.5, true]);
+  await p.waitForFunction(() => !document.querySelector('.palco canvas').style.transform); assert.equal(await stile(), '');
+  // Con "Riduci movimento" si cambia schermata senza spostamenti.
+  await p.emulateMedia({ reducedMotion: 'reduce' }); await vai(p, 'oggi'); assert.equal(await stile(), ''); await a.fine();
+});
+prova('3D: l\'attrezzo si riprende al volo mentre gira', async () => {
+  const a = await ambiente(), p = await a.apri(); await primoAvvio(p, true); await vai(p, 'allenamento'); await pronto(p); await p.waitForTimeout(700);
+  await trascina(p, -120); assert.equal(await lettera(p), 'Allenamento B'); await trascina(p, 120); assert.equal(await lettera(p), 'Allenamento A'); await trascina(p, -120); await trascina(p, -120); assert.equal(await lettera(p), 'Allenamento C');
+  await a.fine();
+});
 prova('3D: definizione piena dello schermo, 2x se il telefono rallenta', async () => {
   const a = await ambiente(undefined, { deviceScaleFactor: 3, reducedMotion: 'reduce' }), p = await a.apri(); await primoAvvio(p, true); await pronto(p); const largo = () => p.evaluate(() => { const k = document.querySelector('.palco canvas'); return k.width / k.clientWidth; });
   assert.equal(await largo(), 3); await p.evaluate(() => { const f = window.requestAnimationFrame; window.requestAnimationFrame = (g) => f(() => setTimeout(() => g(performance.now()), 30)); }); await p.emulateMedia({ reducedMotion: 'no-preference' }); await p.waitForFunction(() => { const k = document.querySelector('.palco canvas'); return k.width === k.clientWidth * 2; }, null, { timeout: 60e3 }); await a.fine();

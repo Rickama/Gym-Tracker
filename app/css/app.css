@@ -136,6 +136,8 @@ h1{font-size:30px;line-height:1.1;letter-spacing:-.5px}#testata:has(>.tondo:firs
 /* La scheda con la lettera entra senza transform, che sposterebbe lo strato fisso. */
 #vista.entra>.eroe{animation-name:entra-eroe}@keyframes entra-eroe{from{opacity:0;top:26px}}
 @keyframes entra{from{opacity:0;transform:translateY(26px) scale(.97)}}
+/* L'attrezzo continua da una schermata all'altra: il suo riquadro non entra, il resto sì. */
+#vista.segue{overflow-x:clip}#vista.entra.segue>.scelta3d,#vista.entra.segue>.oggi3d,#vista.entra.segue>.palco{animation:none}#vista.entra.segue>.scelta3d>.carta,#vista.entra.segue>.oggi3d>:not(.palco){animation:entra .36s cubic-bezier(.2,.9,.3,1.12) 45ms backwards}
 .scoppio{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;overflow:hidden;pointer-events:none;z-index:30}.scoppio i{position:absolute;left:0;top:0;will-change:transform}.scoppio .onda{border-radius:50%;background:var(--lettera)}
 @media (prefers-reduced-motion:reduce){*,::before,::after,::backdrop{animation:none!important;transition:none!important}}
 /* ---------- Grafica 3D: il canvas è trasparente, dietro si vede lo sfondo dell'app ---------- */
